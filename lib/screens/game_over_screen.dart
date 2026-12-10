@@ -1,211 +1,109 @@
 import 'package:flutter/material.dart';
+import '../models/custom_power.dart';
+import '../models/match_result.dart';
+import '../services/chess_ai_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
 class GameOverScreen extends StatelessWidget {
   final VoidCallback onPlayAgain;
   final VoidCallback onGoHome;
+  final CustomPower power;
+  final ChessAiDifficulty difficulty;
+  final MatchResult result;
 
   const GameOverScreen({
     super.key,
     required this.onPlayAgain,
     required this.onGoHome,
+    required this.power,
+    required this.difficulty,
+    required this.result,
   });
 
   @override
   Widget build(BuildContext context) {
+    final resultColor = switch (result.outcome) {
+      MatchOutcome.win => AppColors.ink,
+      MatchOutcome.loss => AppColors.danger,
+      MatchOutcome.draw => AppColors.goldDark,
+    };
+
     return Column(
       children: [
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            padding: const EdgeInsets.fromLTRB(22, 10, 22, 24),
             children: [
-              const Center(
-                child: Text(
-                  'MENANG!',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.inkDark,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Center(
-                child: Text(
-                  'Skakmat  |  5m 01s',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.muted,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Summary Card
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.fromLTRB(22, 28, 22, 26),
                 decoration: BoxDecoration(
-                  color: AppColors.white,
-                  border: Border.all(color: AppColors.line),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: const [
-                    _SummaryRow(label: 'Kekuatan', value: 'Undying King'),
-                    SizedBox(height: 8),
-                    _SummaryRow(label: 'Tingkat bot', value: '3  Medium'),
-                    SizedBox(height: 8),
-                    _SummaryRow(label: 'Versi bot', value: 'ML v1.2'),
-                    SizedBox(height: 8),
-                    _SummaryRow(label: 'Langkah', value: '27'),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Level Up / XP Card
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  border: Border.all(color: AppColors.inkDark, width: 1.5),
-                  borderRadius: BorderRadius.circular(14),
+                  color: AppColors.inkDark,
+                  borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(
                   children: [
-                    const Text(
-                      '+200 XP',
+                    Icon(
+                      result.outcome == MatchOutcome.draw
+                          ? Icons.handshake_rounded
+                          : result.outcome == MatchOutcome.win
+                              ? Icons.emoji_events_rounded
+                              : Icons.flag_rounded,
+                      size: 42,
+                      color: AppColors.lime,
+                    ),
+                    const SizedBox(height: 13),
+                    Text(
+                      result.title,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 28,
+                        color: resultColor == AppColors.ink
+                            ? AppColors.lime
+                            : resultColor,
+                        fontSize: 27,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.inkDark,
+                        letterSpacing: .5,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.gold,
-                        borderRadius: BorderRadius.circular(14),
+                    const SizedBox(height: 7),
+                    Text(
+                      result.reason,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFFE2E6D8),
+                        fontSize: 12,
+                        height: 1.45,
                       ),
-                      child: const Text(
-                        'NAIK LEVEL!',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Slider-like progress bar
-                    Row(
-                      children: [
-                        const Text(
-                          'Lv. 2',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.inkDark,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Stack(
-                            alignment: Alignment.centerLeft,
-                            children: [
-                              Container(
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: AppColors.line,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                              FractionallySizedBox(
-                                widthFactor: 0.15,
-                                child: Container(
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.inkDark,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                left: 16,
-                                child: Container(
-                                  width: 12,
-                                  height: 12,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.inkDark,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          '25 / 1000 XP',
-                          style: TextStyle(
-                            fontSize: 9,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
               ),
-
-              const SizedBox(height: 24),
-              PrimaryButton(
-                label: 'MAIN LAGI',
-                onPressed: onPlayAgain,
-              ),
-              const SizedBox(height: 10),
-              OutlineButton(
-                label: 'KE BERANDA',
-                onPressed: onGoHome,
-              ),
-
               const SizedBox(height: 14),
-              Center(
-                child: TextButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Langkah pertandingan')),
-                    );
-                  },
-                  child: const Text(
-                    'Lihat langkah pertandingan',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.inkDark,
-                      fontWeight: FontWeight.w600,
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  border: Border.all(color: AppColors.line),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    _SummaryRow(label: 'Kekuatan', value: power.name),
+                    const SizedBox(height: 11),
+                    _SummaryRow(
+                      label: 'Tingkat bot',
+                      value: difficulty == ChessAiDifficulty.easy
+                          ? 'Easy'
+                          : 'Hard',
                     ),
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              const Center(
-                child: Text(
-                  'XP diberikan satu kali oleh server',
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
+              PrimaryButton(label: 'MAIN LAGI', onPressed: onPlayAgain),
+              const SizedBox(height: 10),
+              OutlineButton(label: 'KE BERANDA', onPressed: onGoHome),
             ],
           ),
         ),
@@ -221,27 +119,21 @@ class _SummaryRow extends StatelessWidget {
   const _SummaryRow({required this.label, required this.value});
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            color: AppColors.muted,
-            fontWeight: FontWeight.w500,
+  Widget build(BuildContext context) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: AppColors.muted),
           ),
-        ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: AppColors.inkDark,
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: AppColors.inkDark,
+            ),
           ),
-        ),
-      ],
-    );
-  }
+        ],
+      );
 }

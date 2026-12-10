@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:math';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
@@ -17,13 +18,13 @@ class DraftScreen extends StatefulWidget {
 }
 
 class _DraftScreenState extends State<DraftScreen> {
-  int selectedCard = 3; // 1-indexed, default 3 selected matching mockup
+  late int selectedCard = Random().nextInt(6) + 1;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        MockupHeader(
+        AppHeader(
           title: 'Draft Kekuatan',
           onBack: widget.onBack,
         ),
@@ -45,7 +46,7 @@ class _DraftScreenState extends State<DraftScreen> {
               const SizedBox(height: 6),
               const Center(
                 child: Text(
-                  'Kekuatan diundi acak oleh sistem. Bot tetap bermain standar.',
+                  'Pilih satu kartu misteri. Kekuatan akan aktif selama pertandingan.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 10,

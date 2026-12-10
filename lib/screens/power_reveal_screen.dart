@@ -1,177 +1,126 @@
 import 'package:flutter/material.dart';
+import '../models/custom_power.dart';
+import '../services/chess_ai_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/common_widgets.dart';
 import '../widgets/chess_widgets.dart';
+import '../widgets/common_widgets.dart';
 
 class PowerRevealScreen extends StatelessWidget {
+  final CustomPower power;
+  final ChessAiDifficulty difficulty;
   final VoidCallback onStartMatch;
 
   const PowerRevealScreen({
     super.key,
+    required this.power,
+    required this.difficulty,
     required this.onStartMatch,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const MockupHeader(title: 'Kekuatan Terpilih'),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            children: [
-              // Large Hero Card
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  border: Border.all(color: AppColors.inkDark, width: 1.5),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    // Icon with x2 badge
-                    Stack(
-                      children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border:
-                                Border.all(color: AppColors.inkDark, width: 2),
-                          ),
-                          child: const Center(
-                            child: Text(
-                              '♔',
-                              style: TextStyle(
-                                fontSize: 34,
-                                color: AppColors.inkDark,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.gold,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text(
-                              'x2',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'UNDYING KING',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.inkDark,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Raja memiliki dua nyawa. Bidak lawan yang menangkap Raja dihapus dan Raja dipulihkan.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: AppColors.muted,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Mini 5x5 chessboard preview
-                    const MiniPowerBoardPreview(size: 130),
-                    const SizedBox(height: 16),
-                    const Divider(color: AppColors.line, height: 1),
-                    const SizedBox(height: 12),
-                    // Stats footer inside card
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'Tingkat bot',
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              '3  Medium',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.inkDark,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: const [
-                            Text(
-                              'Bot ML',
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'v1.2',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.inkDark,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+  String get _piece => switch (power.id) {
+    CustomPowerId.confusedPawn => 'P',
+    CustomPowerId.blinkKnight => 'N',
+    CustomPowerId.superRook => 'R',
+    CustomPowerId.undyingKing => 'K',
+    CustomPowerId.omniQueen => 'Q',
+    CustomPowerId.greyBishop => 'B',
+  };
 
-              const SizedBox(height: 14),
-              const Center(
-                child: Text(
-                  'Lima kartu lainnya tetap rahasia.',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.muted,
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          const AppHeader(title: 'Kekuatan terpilih'),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                    color: AppColors.inkDark,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 84,
+                        height: 84,
+                        decoration: BoxDecoration(
+                          color: AppColors.lime,
+                          borderRadius: BorderRadius.circular(26),
+                        ),
+                        alignment: Alignment.center,
+                        child: ChessPieceGlyph(piece: _piece, squareSize: 55),
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        power.name.toUpperCase(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        power.shortDescription,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.lime,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 17),
+                      Text(
+                        power.description,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFFE2E6D8),
+                          fontSize: 13,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              PrimaryButton(
-                label: 'MULAI BERTANDING',
-                onPressed: onStartMatch,
-              ),
-              const SizedBox(height: 20),
-            ],
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    border: Border.all(color: AppColors.line),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.smart_toy_outlined,
+                          color: AppColors.coral, size: 23),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('LAWANMU', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppColors.muted)),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Bot ${difficulty == ChessAiDifficulty.easy ? 'Easy' : 'Hard'}',
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.inkDark),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Text('PUTIH', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1, color: AppColors.ink)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 21),
+                PrimaryButton(label: 'MULAI BERTANDING', onPressed: onStartMatch),
+              ],
+            ),
           ),
-        ),
-      ],
-    );
-  }
+        ],
+      );
 }

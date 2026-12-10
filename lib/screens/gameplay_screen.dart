@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:chess/chess.dart' as chess;
+import '../models/custom_power.dart';
+import '../models/match_result.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/chess_widgets.dart';
+import '../services/chess_ai_service.dart';
 
 class GameplayScreen extends StatefulWidget {
   final VoidCallback onBack;
-  final VoidCallback onGameOver;
+  final ValueChanged<MatchResult> onGameOver;
+  final ChessAiDifficulty difficulty;
+  final CustomPower power;
 
   const GameplayScreen({
     super.key,
     required this.onBack,
     required this.onGameOver,
+    required this.power,
+    this.difficulty = ChessAiDifficulty.easy,
   });
 
   @override
@@ -18,34 +26,504 @@ class GameplayScreen extends StatefulWidget {
 }
 
 class _GameplayScreenState extends State<GameplayScreen> {
-  bool isFlipped = false;
-  int? selectedSquare = 35; // e4 pawn
-  List<int> moveDots = [43, 45, 51]; // yellow dots
-  List<int> captureRings = [28]; // yellow capture ring
+  String get _powerGlyph => switch (widget.power.id) {
+    CustomPowerId.confusedPawn => 'P',
+    CustomPowerId.blinkKnight => 'N',
+    CustomPowerId.superRook => 'R',
+    CustomPowerId.undyingKing => 'K',
+    CustomPowerId.omniQueen => 'Q',
+    CustomPowerId.greyBishop => 'B',
+  };
 
-  late Map<int, String> boardPieces;
+  bool isFlipped = false;
+  int? selectedSquare;
+  List<int> moveDots = [];
+  List<int> specialMoveDots = [];
+  List<int> captureRings = [];
+  final chess.Chess _game = chess.Chess();
+  final ChessAiService _ai = ChessAiService();
+  Map<int, String> boardPieces = {};
+  bool _botThinking = false;
+  int _kingLives = 2;
+  bool _endDispatched = false;
+  final List<String> _moveLog = [];
+  final Map<String, int> _positionCounts = {};
 
   @override
   void initState() {
     super.initState();
-    _resetBoard();
+    _syncBoardPieces();
+    _recordPosition();
   }
 
   void _resetBoard() {
-    boardPieces = {
-      // Black Pieces
-      0: 'r', 1: 'n', 2: 'b', 3: 'q', 4: 'k', 5: 'b', 6: 'n', 7: 'r',
-      8: 'p', 9: 'p', 10: 'p', 11: 'p', 12: 'p', 13: 'p', 14: 'p', 15: 'p',
-      18: 'n', // Black knight on c6
-      28: 'p', // Black pawn on e5
+    _game.reset();
+    selectedSquare = null;
+    moveDots = [];
+    specialMoveDots = [];
+    captureRings = [];
+    _kingLives = 2;
+    _endDispatched = false;
+    _moveLog.clear();
+    _positionCounts.clear();
+    _syncBoardPieces();
+    _recordPosition();
+  }
 
-      // White Pieces
-      35: 'p', // White pawn on d4/e4
-      42: 'N', // White knight on f3
-      26: 'B', // White bishop on c4
-      48: 'P', 49: 'P', 50: 'P', 51: 'P', 53: 'P', 54: 'P', 55: 'P',
-      56: 'R', 57: 'N', 58: 'B', 59: 'Q', 60: 'K', 62: 'B', 63: 'R',
+  void _syncBoardPieces() {
+    final pieces = <int, String>{};
+    final ranks = _game.fen.split(' ').first.split('/');
+    for (var fenRow = 0; fenRow < 8; fenRow++) {
+      var file = 0;
+      final rank = 7 - fenRow;
+      for (final char in ranks[fenRow].split('')) {
+        final emptyCount = int.tryParse(char);
+        if (emptyCount != null) {
+          file += emptyCount;
+        } else {
+          pieces[rank * 8 + file] = char;
+          file++;
+        }
+      }
+    }
+    boardPieces = pieces;
+  }
+
+  String _squareName(int square) =>
+      '${String.fromCharCode(97 + square % 8)}${square ~/ 8 + 1}';
+
+  void _onSquareTap(int square) {
+    if (_game.turn != chess.Chess.WHITE || _game.game_over) return;
+    final legalMoves = _game.moves({'verbose': true});
+    if (selectedSquare != null) {
+      final move =
+          legalMoves
+              .cast<Map>()
+              .where(
+                (candidate) =>
+                    candidate['from'] == _squareName(selectedSquare!) &&
+                    candidate['to'] == _squareName(square),
+              )
+              .toList();
+      if (move.isNotEmpty) {
+        setState(() {
+          final from = selectedSquare!;
+          final promote = boardPieces[from] == 'P' && square ~/ 8 == 7;
+          final selectedMove = move.first as Map;
+          _moveLog.add(selectedMove['san'] as String? ??
+              '${_squareName(from)}-${_squareName(square)}');
+          _game.move({
+            'from': _squareName(from),
+            'to': _squareName(square),
+            if (promote) 'promotion': 'q',
+          });
+          selectedSquare = null;
+          moveDots = [];
+          specialMoveDots = [];
+          captureRings = [];
+          _syncBoardPieces();
+        });
+        _afterPositionChanged();
+        return;
+      }
+      if (_customDestinations(selectedSquare!).contains(square)) {
+        setState(() => _applyCustomMove(selectedSquare!, square));
+        _afterPositionChanged();
+        return;
+      }
+    }
+
+    if (boardPieces[square]?.toUpperCase() == boardPieces[square] &&
+        boardPieces.containsKey(square)) {
+      final destinations =
+          legalMoves
+              .cast<Map>()
+              .where((move) => move['from'] == _squareName(square))
+              .map((move) => _squareIndex(move['to'] as String))
+              .toSet();
+      final specialDestinations =
+          _customDestinations(square).difference(destinations);
+      setState(() {
+        selectedSquare = square;
+        moveDots = destinations.toList();
+        specialMoveDots = specialDestinations.toList();
+        captureRings = destinations.where(boardPieces.containsKey).toList();
+      });
+    } else if (selectedSquare != null) {
+      setState(() {
+        selectedSquare = null;
+        moveDots = [];
+        specialMoveDots = [];
+        captureRings = [];
+      });
+    }
+  }
+
+  int _squareIndex(String square) =>
+      (int.parse(square.substring(1)) - 1) * 8 + square.codeUnitAt(0) - 97;
+
+  Set<int> _customDestinations(int from) {
+    final piece = boardPieces[from];
+    if (piece == null || piece != piece.toUpperCase()) return {};
+    if (widget.power.id == CustomPowerId.undyingKing) {
+      return piece == 'K' && _kingLives == 2
+          ? _undyingKingDestinations(from)
+          : <int>{};
+    }
+    final result = <int>{};
+    final file = from % 8;
+    final rank = from ~/ 8;
+    final offsets = switch (widget.power.id) {
+      CustomPowerId.confusedPawn when piece == 'P' => [(0, -1)],
+      CustomPowerId.superRook when piece == 'R' => [(-1, 1), (1, 1)],
+      CustomPowerId.omniQueen when piece == 'Q' => [
+        (1, 2), (2, 1), (2, -1), (1, -2),
+        (-1, -2), (-2, -1), (-2, 1), (-1, 2),
+      ],
+      CustomPowerId.blinkKnight when piece == 'N' => [
+        (2, 4), (4, 2), (-2, 4), (-4, 2),
+        (2, -4), (4, -2), (-2, -4), (-4, -2),
+      ],
+      _ => const <(int, int)>[],
     };
+    for (final (dx, dy) in offsets) {
+      final targetFile = file + dx;
+      final targetRank = rank + dy;
+      if (targetFile < 0 || targetFile > 7 || targetRank < 0 || targetRank > 7) {
+        continue;
+      }
+      final target = targetRank * 8 + targetFile;
+      if (target == from || !_isCapturableByWhite(target)) continue;
+      if (_isCustomMoveLegal(from, target)) result.add(target);
+    }
+    if (widget.power.id == CustomPowerId.greyBishop && piece == 'B') {
+      result.addAll(_greyBishopDestinations(from));
+    }
+    return result;
+  }
+
+  Set<int> _undyingKingDestinations(int from) {
+    final result = <int>{};
+    final file = from % 8;
+    final rank = from ~/ 8;
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dy = -1; dy <= 1; dy++) {
+        if (dx == 0 && dy == 0) continue;
+        final x = file + dx;
+        final y = rank + dy;
+        if (x < 0 || x > 7 || y < 0 || y > 7) continue;
+        final target = y * 8 + x;
+        if (!_isCapturableByWhite(target)) continue;
+        if (_isCustomMoveLegal(from, target, allowKingInCheck: true)) {
+          result.add(target);
+        }
+      }
+    }
+    return result;
+  }
+
+  Set<int> _greyBishopDestinations(int from) {
+    final result = <int>{};
+    final file = from % 8;
+    final rank = from ~/ 8;
+    for (final shift in [-1, 1]) {
+      final shiftedFile = file + shift;
+      if (shiftedFile < 0 || shiftedFile > 7) continue;
+      final shiftSquare = rank * 8 + shiftedFile;
+      if (!_isCapturableByWhite(shiftSquare)) continue;
+      if (_isCustomMoveLegal(from, shiftSquare)) result.add(shiftSquare);
+
+      // After the sideways shift, the bishop slides along a clear diagonal.
+      if (boardPieces.containsKey(shiftSquare)) continue;
+      for (final (dx, dy) in [
+        (1, 1), (1, -1), (-1, 1), (-1, -1),
+      ]) {
+        var x = shiftedFile + dx;
+        var y = rank + dy;
+        while (x >= 0 && x < 8 && y >= 0 && y < 8) {
+          final target = y * 8 + x;
+          final occupant = boardPieces[target];
+          if (occupant == null) {
+            if (_isCustomMoveLegal(from, target)) result.add(target);
+          } else {
+            if (occupant != occupant.toUpperCase() &&
+                occupant.toLowerCase() != 'k' &&
+                _isCustomMoveLegal(from, target)) {
+              result.add(target);
+            }
+            break;
+          }
+          x += dx;
+          y += dy;
+        }
+      }
+    }
+    return result;
+  }
+
+  bool _isCapturableByWhite(int square) {
+    final occupant = boardPieces[square];
+    return occupant == null ||
+        (occupant != occupant.toUpperCase() && occupant.toLowerCase() != 'k');
+  }
+
+  bool _isCustomMoveLegal(int from, int to, {bool allowKingInCheck = false}) =>
+      _customMoveFen(from, to, allowKingInCheck: allowKingInCheck) != null;
+
+  String? _customMoveFen(
+    int from,
+    int to, {
+    bool allowKingInCheck = false,
+  }) {
+    final next = Map<int, String>.from(boardPieces);
+    final moving = next.remove(from);
+    if (moving == null || !_isCapturableByWhite(to)) return null;
+    next.remove(to);
+    next[to] = moving;
+
+    final fields = _game.fen.split(' ');
+    var castling = fields[2] == '-' ? '' : fields[2];
+    if (moving == 'K') castling = castling.replaceAll(RegExp('[KQ]'), '');
+    if (moving == 'R' && from == 0) castling = castling.replaceAll('Q', '');
+    if (moving == 'R' && from == 7) castling = castling.replaceAll('K', '');
+    if (to == 56) castling = castling.replaceAll('q', '');
+    if (to == 63) castling = castling.replaceAll('k', '');
+    final halfMoves = moving.toLowerCase() == 'p' || boardPieces.containsKey(to)
+        ? 0
+        : int.parse(fields[4]) + 1;
+    final boardFen = _boardFen(next);
+    final fen = '$boardFen b ${castling.isEmpty ? '-' : castling} - $halfMoves ${fields[5]}';
+    final candidate = chess.Chess.fromFEN(fen, check_validity: false);
+    candidate.turn = chess.Chess.WHITE;
+    if (candidate.in_check && !allowKingInCheck) return null;
+    return fen;
+  }
+
+  String _boardFen(Map<int, String> pieces) {
+    final rows = <String>[];
+    for (var rank = 7; rank >= 0; rank--) {
+      final row = StringBuffer();
+      var empty = 0;
+      for (var file = 0; file < 8; file++) {
+        final piece = pieces[rank * 8 + file];
+        if (piece == null) {
+          empty++;
+        } else {
+          if (empty > 0) row.write(empty);
+          empty = 0;
+          row.write(piece);
+        }
+      }
+      if (empty > 0) row.write(empty);
+      rows.add(row.toString());
+    }
+    return rows.join('/');
+  }
+
+  void _applyCustomMove(int from, int to) {
+    final fen = _customMoveFen(
+      from,
+      to,
+      allowKingInCheck: widget.power.id == CustomPowerId.undyingKing &&
+          _kingLives == 2,
+    );
+    if (fen == null) return;
+    final name = _squareName(from);
+    final destination = _squareName(to);
+    _game.load(fen, check_validity: false);
+    _moveLog.add('$name (power) $destination');
+    selectedSquare = null;
+    moveDots = [];
+    specialMoveDots = [];
+    captureRings = [];
+    _syncBoardPieces();
+  }
+
+  void _resolveUndyingKingHit() {
+    if (_kingLives != 2 || !_game.in_check) return;
+    final kings = boardPieces.entries
+        .where((entry) => entry.value == 'K')
+        .map((entry) => entry.key);
+    if (kings.isEmpty) return;
+    final kingSquare = kings.first;
+
+    final revived = chess.Chess.fromFEN(_game.fen, check_validity: false);
+    var currentPieces = Map<int, String>.from(boardPieces);
+    var attempts = 0;
+    while (revived.in_check && attempts++ < 16) {
+      final attackers = currentPieces.entries
+          .where((entry) =>
+              entry.value == entry.value.toLowerCase() &&
+              entry.value != 'k' &&
+              _pieceAttacks(entry.key, kingSquare, entry.value, currentPieces))
+          .map((entry) => entry.key)
+          .toList();
+      if (attackers.isEmpty) return;
+      for (final square in attackers) {
+        revived.remove(_squareName(square));
+        currentPieces.remove(square);
+      }
+    }
+    if (revived.in_check) return;
+
+    setState(() {
+      _game.load(revived.fen, check_validity: false);
+      _kingLives = 1;
+      _moveLog.add('Undying King menyerap satu serangan');
+      _syncBoardPieces();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Raja menyerap serangan. Sisa 1 nyawa.'),
+      ),
+    );
+  }
+
+  bool _pieceAttacks(
+      int from, int to, String piece, Map<int, String> pieces) {
+    final dx = (to % 8) - (from % 8);
+    final dy = (to ~/ 8) - (from ~/ 8);
+    final absX = dx.abs();
+    final absY = dy.abs();
+    final type = piece.toLowerCase();
+    if (type == 'n') return (absX == 1 && absY == 2) || (absX == 2 && absY == 1);
+    if (type == 'k') return absX <= 1 && absY <= 1 && (absX + absY > 0);
+    if (type == 'p') return absX == 1 && dy == -1;
+
+    final diagonal = absX == absY && absX > 0;
+    final straight = (dx == 0) != (dy == 0);
+    if (type == 'b' && !diagonal) return false;
+    if (type == 'r' && !straight) return false;
+    if (type == 'q' && !diagonal && !straight) return false;
+    if (!diagonal && !straight) return false;
+
+    final stepX = dx == 0 ? 0 : dx.sign.toInt();
+    final stepY = dy == 0 ? 0 : dy.sign.toInt();
+    var x = from % 8 + stepX;
+    var y = from ~/ 8 + stepY;
+    while (x != to % 8 || y != to ~/ 8) {
+      if (pieces.containsKey(y * 8 + x)) return false;
+      x += stepX;
+      y += stepY;
+    }
+    return true;
+  }
+
+  String _notationText() {
+    final history = _moveLog;
+    if (history.isEmpty) return 'Belum ada langkah';
+    final notation = StringBuffer();
+    for (var index = 0; index < history.length; index++) {
+      if (index.isEven) {
+        if (index > 0) notation.write('   ');
+        notation.write('${index ~/ 2 + 1}. ');
+      } else {
+        notation.write(' ');
+      }
+      notation.write(history[index]);
+    }
+    return notation.toString();
+  }
+
+  void _afterPositionChanged() {
+    _recordPosition();
+    if (_game.game_over || (_positionCounts[_positionKey()] ?? 0) >= 3) {
+      _finishGame();
+    } else if (_game.turn == chess.Chess.BLACK) {
+      _playBotMove();
+    }
+  }
+
+  String _positionKey() => _game.fen.split(' ').take(4).join(' ');
+
+  void _recordPosition() {
+    final key = _positionKey();
+    _positionCounts.update(key, (count) => count + 1, ifAbsent: () => 1);
+  }
+
+  void _finishGame({MatchOutcome? forcedOutcome, String? forcedReason}) {
+    if (_endDispatched) return;
+    final MatchResult result;
+    if (forcedOutcome != null) {
+      result = MatchResult(
+        outcome: forcedOutcome,
+        reason: forcedReason ?? 'Pertandingan berakhir.',
+      );
+    } else if (_game.in_checkmate) {
+      result = MatchResult(
+        outcome: _game.turn == chess.Chess.BLACK
+            ? MatchOutcome.win
+            : MatchOutcome.loss,
+        reason: _game.turn == chess.Chess.BLACK
+            ? 'Skakmat. Raja bot tidak punya langkah aman.'
+            : 'Skakmat. Raja kehabisan langkah aman.',
+      );
+    } else if (_game.in_stalemate) {
+      result = const MatchResult(
+        outcome: MatchOutcome.draw,
+        reason: 'Remis karena stalemate.',
+      );
+    } else if (_game.insufficient_material) {
+      result = const MatchResult(
+        outcome: MatchOutcome.draw,
+        reason: 'Remis karena bidak yang tersisa tidak cukup.',
+      );
+    } else if (_game.half_moves >= 100) {
+      result = const MatchResult(
+        outcome: MatchOutcome.draw,
+        reason: 'Remis karena aturan 50 langkah.',
+      );
+    } else if (_game.in_threefold_repetition ||
+        (_positionCounts[_positionKey()] ?? 0) >= 3) {
+      result = const MatchResult(
+        outcome: MatchOutcome.draw,
+        reason: 'Remis karena posisi yang sama terulang tiga kali.',
+      );
+    } else {
+      result = const MatchResult(
+        outcome: MatchOutcome.draw,
+        reason: 'Pertandingan berakhir remis.',
+      );
+    }
+    _endDispatched = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onGameOver(result);
+    });
+  }
+
+  Future<void> _playBotMove() async {
+    if (_botThinking || _game.turn != chess.Chess.BLACK || _game.game_over) {
+      return;
+    }
+    _botThinking = true;
+    final positionFen = _game.fen;
+    try {
+      final move = await _ai.chooseMove(_game, widget.difficulty);
+      if (!mounted || _game.fen != positionFen) return;
+      if (move == null) {
+        _finishGame();
+        return;
+      }
+      final moveSan = _game.move_to_san(move);
+      setState(() {
+        _game.move(move);
+        _moveLog.add(moveSan);
+        _syncBoardPieces();
+      });
+      if (_game.in_check &&
+          widget.power.id == CustomPowerId.undyingKing &&
+          _kingLives == 2) {
+        _resolveUndyingKingHit();
+      }
+      _afterPositionChanged();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Bot gagal melangkah: $error')));
+    } finally {
+      _botThinking = false;
+    }
   }
 
   void _openMenuArena() {
@@ -53,49 +531,56 @@ class _GameplayScreenState extends State<GameplayScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => _MenuArenaSheet(
-        onSurrender: () {
-          Navigator.pop(context);
-          widget.onGameOver();
-        },
-        onFlip: () {
-          Navigator.pop(context);
-          setState(() => isFlipped = !isFlipped);
-        },
-        onUndo: () {
-          Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Langkah terakhir dibatalkan')),
-          );
-        },
-        onForceMove: () {
-          Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Bot dipaksa melangkah')),
-          );
-        },
-        onNewGame: () {
-          Navigator.pop(context);
-          setState(() => _resetBoard());
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Game baru dimulai')),
-          );
-        },
-        onSaveAndExit: () {
-          Navigator.pop(context);
-          widget.onBack();
-        },
-      ),
+      builder:
+          (context) => _MenuArenaSheet(
+            onSurrender: () {
+              Navigator.pop(context);
+              _finishGame(
+                forcedOutcome: MatchOutcome.loss,
+                forcedReason: 'Kamu menyerah.',
+              );
+            },
+            onFlip: () {
+              Navigator.pop(context);
+              setState(() => isFlipped = !isFlipped);
+            },
+            onUndo: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Langkah terakhir dibatalkan')),
+              );
+            },
+            onForceMove: () {
+              Navigator.pop(context);
+              if (_game.turn == chess.Chess.BLACK) _playBotMove();
+            },
+            onNewGame: () {
+              Navigator.pop(context);
+              setState(() => _resetBoard());
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Game baru dimulai')),
+              );
+            },
+            onSaveAndExit: () {
+              Navigator.pop(context);
+              widget.onBack();
+            },
+          ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final boardSize =
+        (MediaQuery.sizeOf(context).width - 40).clamp(260.0, 420.0).toDouble();
     return Column(
       children: [
         // Header with more_vert icon
-        MockupHeader(
-          title: 'Medium (3)',
+        AppHeader(
+          title:
+              widget.difficulty == ChessAiDifficulty.easy
+                  ? 'Bot Easy'
+                  : 'Bot Hard',
           onBack: widget.onBack,
           trailing: InkWell(
             onTap: _openMenuArena,
@@ -111,10 +596,12 @@ class _GameplayScreenState extends State<GameplayScreen> {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
             children: [
-              // Top Card: Undying King + Nyawa
+              // Selected custom power and its one-time-use state
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   border: Border.all(color: AppColors.line),
@@ -129,19 +616,17 @@ class _GameplayScreenState extends State<GameplayScreen> {
                         shape: BoxShape.circle,
                         border: Border.all(color: AppColors.inkDark),
                       ),
-                      child: const Center(
-                        child: Text('♔',
-                            style: TextStyle(
-                                fontSize: 18, color: AppColors.inkDark)),
+                      child: Center(
+                        child: ChessPieceGlyph(piece: _powerGlyph, squareSize: 24),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
-                            'Undying King',
+                            widget.power.name,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -150,7 +635,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Raja punya 2 nyawa',
+                            widget.power.shortDescription,
                             style: TextStyle(
                               fontSize: 9,
                               color: AppColors.muted,
@@ -159,28 +644,53 @@ class _GameplayScreenState extends State<GameplayScreen> {
                         ],
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        const Text(
-                          'Nyawa',
+                    if (widget.power.id == CustomPowerId.undyingKing)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.favorite_rounded,
+                            size: 14,
+                            color: AppColors.danger,
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.favorite_rounded,
+                            size: 14,
+                            color: _kingLives == 2
+                                ? AppColors.danger
+                                : AppColors.line,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '$_kingLives NYAWA',
+                            style: const TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.inkDark,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.goldLight,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'AKTIF',
                           style: TextStyle(
                             fontSize: 8,
-                            color: AppColors.muted,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.inkDark,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: const [
-                            Icon(Icons.circle,
-                                size: 10, color: AppColors.inkDark),
-                            SizedBox(width: 4),
-                            Icon(Icons.circle,
-                                size: 10, color: AppColors.inkDark),
-                          ],
-                        ),
-                      ],
-                    ),
+                      ),
                   ],
                 ),
               ),
@@ -202,9 +712,10 @@ class _GameplayScreenState extends State<GameplayScreen> {
                       child: Text(
                         'AI',
                         style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.inkDark),
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.inkDark,
+                        ),
                       ),
                     ),
                   ),
@@ -218,11 +729,19 @@ class _GameplayScreenState extends State<GameplayScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Text('♟♟♟', style: TextStyle(fontSize: 11)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(
+                      3,
+                      (_) => const ChessPieceGlyph(piece: 'p', squareSize: 14),
+                    ),
+                  ),
                   const Spacer(),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       border: Border.all(color: AppColors.line),
                       borderRadius: BorderRadius.circular(4),
@@ -244,31 +763,14 @@ class _GameplayScreenState extends State<GameplayScreen> {
               // Chessboard View
               Center(
                 child: ChessBoardView(
-                  size: 268,
+                  size: boardSize,
                   pieces: boardPieces,
+                  flipped: isFlipped,
                   moveDots: moveDots,
+                  specialMoveDots: specialMoveDots,
                   captureRings: captureRings,
                   selectedSquare: selectedSquare,
-                  onSquareTap: (index) {
-                    setState(() {
-                      if (selectedSquare == index) {
-                        selectedSquare = null;
-                        moveDots.clear();
-                        captureRings.clear();
-                      } else if (boardPieces.containsKey(index)) {
-                        selectedSquare = index;
-                        moveDots = [(index + 8) % 64, (index + 16) % 64];
-                        captureRings = [(index + 7) % 64];
-                      } else if (selectedSquare != null) {
-                        // Move piece
-                        final p = boardPieces.remove(selectedSquare!);
-                        if (p != null) boardPieces[index] = p;
-                        selectedSquare = null;
-                        moveDots.clear();
-                        captureRings.clear();
-                      }
-                    });
-                  },
+                  onSquareTap: _onSquareTap,
                 ),
               ),
 
@@ -289,9 +791,10 @@ class _GameplayScreenState extends State<GameplayScreen> {
                       child: Text(
                         'AS',
                         style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.inkDark),
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.inkDark,
+                        ),
                       ),
                     ),
                   ),
@@ -305,11 +808,13 @@ class _GameplayScreenState extends State<GameplayScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Text('♙', style: TextStyle(fontSize: 13)),
+                  const ChessPieceGlyph(piece: 'P', squareSize: 20),
                   const Spacer(),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       border: Border.all(color: AppColors.line),
                       borderRadius: BorderRadius.circular(4),
@@ -335,8 +840,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
                     label: 'Undo',
                     onTap: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Undo langkah')),
+                        const SnackBar(content: Text('Undo langkah')),
                       );
                     },
                   ),
@@ -351,9 +855,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
                   _MiniControlButton(
                     label: 'Force',
                     onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Force Move')),
-                      );
+                      if (_game.turn == chess.Chess.BLACK) _playBotMove();
                     },
                   ),
                   const SizedBox(width: 6),
@@ -368,8 +870,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
                     label: 'Simpan',
                     onTap: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Pertandingan disimpan')),
+                        const SnackBar(content: Text('Pertandingan disimpan')),
                       );
                     },
                   ),
@@ -381,16 +882,18 @@ class _GameplayScreenState extends State<GameplayScreen> {
               // Notation Box
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   border: Border.all(color: AppColors.line),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
-                  '1. e4 e5   2. Nf3 Nc6   3. Bc4',
-                  style: TextStyle(
+                child: Text(
+                  _notationText(),
+                  style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     color: AppColors.inkDark,
@@ -401,11 +904,8 @@ class _GameplayScreenState extends State<GameplayScreen> {
               const SizedBox(height: 8),
               const Center(
                 child: Text(
-                  'Pilih bidak: titik emas = langkah, lingkaran = tangkap',
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: AppColors.muted,
-                  ),
+                  'Petak bertanda = langkah legal  •  lingkaran = tangkapan',
+                  style: TextStyle(fontSize: 9, color: AppColors.muted),
                 ),
               ),
               const SizedBox(height: 16),
@@ -442,10 +942,7 @@ class _MiniControlButton extends StatelessWidget {
           ),
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-            ),
+            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
           ),
         ),
       ),
@@ -538,10 +1035,7 @@ class _MenuArenaSheet extends StatelessWidget {
           ),
 
           const SizedBox(height: 18),
-          DangerOutlineButton(
-            label: 'MENYERAH',
-            onPressed: onSurrender,
-          ),
+          DangerOutlineButton(label: 'MENYERAH', onPressed: onSurrender),
         ],
       ),
     );

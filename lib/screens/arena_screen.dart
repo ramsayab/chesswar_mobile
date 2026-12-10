@@ -49,7 +49,7 @@ class _ArenaScreenState extends State<ArenaScreen> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const MockupHeader(title: 'Arena'),
+        const AppHeader(title: 'Arena'),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),

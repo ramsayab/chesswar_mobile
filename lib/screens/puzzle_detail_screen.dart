@@ -72,7 +72,7 @@ class _PuzzleDetailScreenState extends State<PuzzleDetailScreen> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        MockupHeader(
+        AppHeader(
           title: widget.puzzleTitle,
           onBack: widget.onBack,
         ),

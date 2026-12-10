@@ -38,7 +38,7 @@ class _AiPuzzleGeneratorScreenState extends State<AiPuzzleGeneratorScreen> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        MockupHeader(
+        AppHeader(
           title: 'AI Puzzle Generator',
           onBack: widget.onBack,
         ),

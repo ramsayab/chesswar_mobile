@@ -1,478 +1,165 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
-import '../widgets/common_widgets.dart';
 
-class HomeScreen extends StatefulWidget {
-  final VoidCallback onResumeGame;
+class HomeScreen extends StatelessWidget {
   final VoidCallback onPlayNow;
-  final VoidCallback onViewAllHistory;
-  final VoidCallback onOpenProfile;
+  final VoidCallback onOpenPuzzles;
+  final VoidCallback onOpenLeaderboard;
 
   const HomeScreen({
     super.key,
-    required this.onResumeGame,
     required this.onPlayNow,
-    required this.onViewAllHistory,
-    required this.onOpenProfile,
+    required this.onOpenPuzzles,
+    required this.onOpenLeaderboard,
   });
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  int tipIndex = 0;
-  final List<Map<String, String>> tips = [
-    {
-      'tip':
-          'Kembangkan kudamu sebelum gajahmu. Kuda punya jangkauan lebih pendek.',
-      'author': '- Opening Rules'
-    },
-    {
-      'tip':
-          'Kuasai petak pusat (e4, d4, e5, d5) sejak awal untuk mendominasi ruang gerak.',
-      'author': '- Center Control'
-    },
-    {
-      'tip':
-          'Jangan gerakkan bidak yang sama dua kali di pembukaan kecuali terpaksa.',
-      'author': '- Tempo Principles'
-    },
-  ];
 
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
       children: [
-        // Top greeting & avatar
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Expanded(
-              child: Text(
-                'Halo, Asep',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.inkDark,
-                  letterSpacing: -0.4,
-                ),
-              ),
-            ),
-            InkWell(
-              onTap: widget.onOpenProfile,
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.cardBg,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.inkDark, width: 1.5),
-                ),
-                child: const Center(
-                  child: Text(
-                    'A',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.inkDark,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-        // Progress Card
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.cardBg,
-            border: Border.all(color: AppColors.line),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'LV. 1',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.inkDark,
-                    ),
-                  ),
-                  Text(
-                    '825 / 1000 XP',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              // Progress Bar
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: Container(
-                  height: 10,
-                  color: AppColors.line,
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: 0.825,
-                    child: Container(
-                      color: AppColors.inkDark,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Peringkat kamu  #1',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.muted,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 14),
-        // Action Buttons Row
         Row(
           children: [
-            Expanded(
-              child: PrimaryButton(
-                label: 'RESUME GAME',
-                onPressed: widget.onResumeGame,
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.inkDark,
+                borderRadius: BorderRadius.circular(12),
               ),
+              child: const Icon(Icons.grid_4x4_rounded,
+                  color: AppColors.lime, size: 22),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlineButton(
-                label: 'MAIN SEKARANG',
-                onPressed: widget.onPlayNow,
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-        // 3 Stat Cards with sparklines
-        const Row(
-          children: [
-            Expanded(
-              child: _SparklineStatCard(
-                label: 'Win Rate',
-                value: '20%',
-              ),
-            ),
-            SizedBox(width: 8),
-            Expanded(
-              child: _SparklineStatCard(
-                label: 'Rata-rata',
-                value: '4,6 m',
-              ),
-            ),
-            SizedBox(width: 8),
-            Expanded(
-              child: _SparklineStatCard(
-                label: 'Puzzle',
-                value: '7/18',
-              ),
+            const SizedBox(width: 11),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('CHESSWAR', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.7, color: AppColors.inkDark)),
+                Text('RUANG STRATEGI', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: AppColors.muted)),
+              ],
             ),
           ],
         ),
-
-        const SizedBox(height: 18),
-        // CHESS TIP Card
+        const SizedBox(height: 24),
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
           decoration: BoxDecoration(
-            color: AppColors.cardBg,
-            border: Border.all(color: AppColors.line),
-            borderRadius: BorderRadius.circular(12),
+            color: AppColors.inkDark,
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'CHESS TIP',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.muted,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () {
-                      setState(() {
-                        tipIndex = (tipIndex + 1) % tips.length;
-                      });
-                    },
-                    child: const Text(
-                      'Refresh',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.inkDark,
-                      ),
-                    ),
-                  ),
+                  Container(width: 7, height: 7, decoration: const BoxDecoration(color: AppColors.lime, shape: BoxShape.circle)),
+                  const SizedBox(width: 8),
+                  const Text('GILIRANMU MENENTUKAN', style: TextStyle(color: AppColors.lime, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.25)),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                '"${tips[tipIndex]['tip']}"',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontStyle: FontStyle.italic,
-                  color: AppColors.inkDark,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  tips[tipIndex]['author']!,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.muted,
-                  ),
+              const SizedBox(height: 14),
+              const Text('Satu langkah.\nBanyak kemungkinan.', style: TextStyle(color: AppColors.white, fontSize: 29, height: 1.08, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+              const SizedBox(height: 11),
+              const Text('Asah strategi dan hadapi lawan pilihanmu.', style: TextStyle(color: Color(0xFFD2D8C9), fontSize: 13, height: 1.45)),
+              const SizedBox(height: 22),
+              _MiniBoard(),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: FilledButton.icon(
+                  onPressed: onPlayNow,
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                  label: const Text('MASUK KE ARENA', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.coral, foregroundColor: AppColors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                 ),
               ),
             ],
           ),
         ),
-
-        const SizedBox(height: 20),
-        // Aktivitas Terakhir
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Expanded(
-              child: Text(
-                'Aktivitas Terakhir',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.inkDark,
-                ),
-              ),
-            ),
-            InkWell(
-              onTap: widget.onViewAllHistory,
-              child: const Text(
-                'Lihat semua',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.muted,
-                ),
-              ),
-            ),
-          ],
+        const SizedBox(height: 24),
+        const Text('LATIHAN & KOMPETISI', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: AppColors.muted)),
+        const SizedBox(height: 11),
+        _FeatureTile(
+          icon: Icons.extension_rounded,
+          title: 'Tantangan puzzle',
+          detail: 'Cari langkah terbaik dari posisi yang tersedia.',
+          accent: AppColors.lime,
+          onTap: onOpenPuzzles,
         ),
         const SizedBox(height: 10),
-
-        // Activity Row 1 (KALAH)
-        _HomeActivityTile(
-          isWin: false,
-          opponent: 'vs Bot ML  Lv.3',
-          power: 'Omni Queen',
-          duration: '13m 10s',
-          onTap: widget.onResumeGame,
+        _FeatureTile(
+          icon: Icons.emoji_events_rounded,
+          title: 'Papan peringkat',
+          detail: 'Lihat hasil pemain setelah data pertandingan tersedia.',
+          accent: AppColors.coral,
+          onTap: onOpenLeaderboard,
         ),
-        const SizedBox(height: 8),
-
-        // Activity Row 2 (MENANG)
-        _HomeActivityTile(
-          isWin: true,
-          opponent: 'vs Bot ML  Lv.3',
-          power: 'Undying King',
-          duration: '5m 01s',
-          onTap: widget.onResumeGame,
-        ),
-        const SizedBox(height: 16),
       ],
     );
   }
 }
 
-class _SparklineStatCard extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _SparklineStatCard({
-    required this.label,
-    required this.value,
-  });
+class _MiniBoard extends StatelessWidget {
+  final List<String> _pieces = const ['♜', '·', '♞', '·', '·', '♟', '·', '♙', '♙', '·', '·', '♙', '·', '♘', '·', '♖'];
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: AppColors.muted,
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          width: 146,
+          height: 146,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(color: AppColors.lime, borderRadius: BorderRadius.circular(13)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: GridView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 16,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4),
+              itemBuilder: (context, index) {
+                final row = index ~/ 4;
+                final col = index % 4;
+                final dark = (row + col).isOdd;
+                return Container(
+                  color: dark ? AppColors.boardDark : AppColors.boardLight,
+                  alignment: Alignment.center,
+                  child: Text(_pieces[index], style: TextStyle(fontSize: 25, color: index < 8 ? AppColors.white : AppColors.inkDark, height: 1)),
+                );
+              },
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: AppColors.inkDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          CustomPaint(
-            size: const Size(double.infinity, 16),
-            painter: _SparklinePainter(),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      );
 }
 
-class _SparklinePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.inkDark
-      ..strokeWidth = 1.6
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final path = Path();
-    path.moveTo(0, size.height * 0.7);
-    path.cubicTo(
-      size.width * 0.25,
-      size.height * 0.8,
-      size.width * 0.5,
-      size.height * 0.2,
-      size.width * 0.75,
-      size.height * 0.5,
-    );
-    path.lineTo(size.width, size.height * 0.3);
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _HomeActivityTile extends StatelessWidget {
-  final bool isWin;
-  final String opponent;
-  final String power;
-  final String duration;
+class _FeatureTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String detail;
+  final Color accent;
   final VoidCallback onTap;
 
-  const _HomeActivityTile({
-    required this.isWin,
-    required this.opponent,
-    required this.power,
-    required this.duration,
-    required this.onTap,
-  });
+  const _FeatureTile({required this.icon, required this.title, required this.detail, required this.accent, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          border: Border.all(color: AppColors.line),
-          borderRadius: BorderRadius.circular(10),
+  Widget build(BuildContext context) => Material(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(17),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(17),
+          child: Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(17)),
+            child: Row(
+              children: [
+                Container(width: 42, height: 42, decoration: BoxDecoration(color: accent.withValues(alpha: .28), borderRadius: BorderRadius.circular(13)), child: Icon(icon, color: AppColors.inkDark, size: 21)),
+                const SizedBox(width: 13),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.inkDark)), const SizedBox(height: 3), Text(detail, style: const TextStyle(fontSize: 11, height: 1.35, color: AppColors.muted))])),
+                const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              ],
+            ),
+          ),
         ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: isWin ? AppColors.inkDark : const Color(0xFF6E788C),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                isWin ? 'MENANG' : 'KALAH',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    opponent,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.inkDark,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    power,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              duration,
-              style: const TextStyle(
-                fontSize: 10,
-                color: AppColors.muted,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+      );
 }

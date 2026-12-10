@@ -1,115 +1,48 @@
-## Dokumentasi
+# ChessWar Mobile
 
-- [docs/BRD_ChessWar_Mobile.pdf](docs/BRD_ChessWar_Mobile.pdf) - Business Requirement Document
-- [docs/PRD_ChessWar_Mobile.pdf](docs/PRD_ChessWar_Mobile.pdf) - Product Requirement Document (termasuk wireframe)
+Flutter application for a chess RPG with custom power cards. This repository currently contains the mobile client only. Authentication, server-authoritative chess rules, cloud saves, and admin APIs need a backend and are not implemented yet.
 
-# Chess War Mobile
+## Current state
 
-Aplikasi mobile (Android dan iOS) permainan catur RPG dengan sistem **Custom Power Cards** dan lawan **bot berbasis model Machine Learning** buatan sendiri.
+The app has navigable Flutter screens for home, arena setup, card draft, gameplay, puzzles, leaderboard, profile, and admin concepts. Some screens still use sample content. Gameplay currently enforces standard chess rules locally and runs the bundled Easy or Hard ONNX policy model in the client on Android, iOS, desktop, and Web. Custom power cards are not applied to the rules engine. Do not treat sample profiles, ranks, puzzle results, or game outcomes as real user data.
 
-Sebelum pertandingan, pemain memilih satu dari enam kartu tersembunyi. Kekuatan di baliknya diundi oleh server dan mengubah aturan gerak bidak selama permainan.
+## Local chess models
 
-## Fitur
+Arena levels 1–3 use `model/easy_int8.onnx`; levels 4–5 use `model/hard_int8.onnx`. The client builds the 19-plane float32 board tensor and selects the highest-scoring legal move from the rules engine. The bundled models are trained for standard chess.
 
-**Pemain**
-- Registrasi dan login (email/kata sandi atau Google Sign-In), sesi JWT
-- Drafting 6 kartu misteri dan 6 kekuatan: Confused Pawn, Blink Knight, Super Rook, Undying King, Omni Queen, Grey Bishop
-- Papan catur sentuh (tap dan drag) dengan panduan langkah (titik dan lingkaran emas)
-- Bot ML 5 tingkat: Easy, Medium-Easy, Medium, Hard, Expert
-- Kontrol arena: Undo, Flip, Force Move, New, Simpan dan Keluar, Menyerah
-- Save, auto-save (saat aplikasi ke latar belakang), dan Resume Game
-- Statistik, riwayat, XP dan Level, Leaderboard top 20
-- Latihan puzzle dengan validasi langkah di server
-- Daily Chess Tip
+## Flutter setup
 
-**Administrator** (modul di dalam aplikasi, akses berbasis peran)
-- CRUD pengguna, pertandingan, puzzle, percobaan puzzle, dan chess tips
-- RBAC granular dan audit log
-- AI Puzzle Generator (Gemini API) dengan validasi ketat
+Requirements: Flutter SDK compatible with Dart 3.7 or newer, plus Android Studio or Xcode for device builds. The ONNX Runtime plugin requires iOS 16 or newer.
 
-## Arsitektur
-
-```
-Flutter (Android/iOS)
-        |  HTTPS + JWT
-        v
-     Nginx  -->  FastAPI  -->  PostgreSQL
-                    |
-                    +--> Layanan Inferensi Bot ML (ONNX Runtime)
-                    +--> Gemini API (hanya admin, dari server)
+```sh
+flutter pub get
+flutter run
+flutter analyze
 ```
 
-Prinsip utama:
-- **Server otoritatif.** Validasi langkah memakai `python-chess` + lapisan custom power. Hasil pertandingan dan XP dihitung server dari riwayat langkah, bukan dilaporkan klien.
-- **Bot di server.** Output model di-mask ke langkah legal sehingga tidak pernah mengembalikan langkah ilegal. Bila model gagal atau lambat, dipakai fallback heuristik.
-- **Model dapat diganti tanpa rilis aplikasi.** Setiap pertandingan mencatat `bot_model_version`.
+## Code layout
 
-## Teknologi
-
-| Komponen | Teknologi |
-|---|---|
-| Mobile | Flutter (Dart), Riverpod/Bloc, Dio, fl_chart, flutter_secure_storage, google_sign_in |
-| Backend | FastAPI, Pydantic, SQLAlchemy, Alembic, python-chess, PyJWT, passlib |
-| Basis data | PostgreSQL |
-| Bot ML | PyTorch (pelatihan), ONNX Runtime (inferensi) |
-| AI generatif | Gemini API |
-| Deployment | Docker, Docker Compose, Nginx |
-| Kualitas | pytest, flutter_test, ruff, black, flutter analyze |
-
-## Struktur Repositori (usulan)
-
-```
-chess-war-mobile/
-├── mobile/            # Aplikasi Flutter
-├── backend/           # FastAPI, rules engine, migrasi Alembic
-├── ml/                # Data, pelatihan, evaluasi, ekspor ONNX
-├── infra/             # Docker Compose, konfigurasi Nginx
-└── docs/              # BRD dan PRD
+```text
+lib/
+  main.dart                 App startup and top-level navigation
+  theme/app_theme.dart      Shared colors and Material theme
+  widgets/                  Reusable presentation widgets
+  screens/                  Feature screen widgets
 ```
 
-## Prasyarat
+`AppShell` owns top-level navigation. Screens receive callbacks for navigation, so feature UI remains independent from the app shell. Shared styling belongs in `app_theme.dart`; reusable UI belongs in `widgets/`.
 
-- Flutter SDK (stabil terbaru), Android Studio dan/atau Xcode
-- Python 3.11+
-- Docker dan Docker Compose
-- Akun Google Cloud (OAuth client) dan kunci Gemini API (untuk fitur terkait)
+## Development milestones
 
+1. Define domain models and repositories for accounts, games, puzzles, and player statistics.
+2. Build a chess rules service and replace the permissive demo board with legal move validation, turn tracking, check, and game outcomes.
+3. Add local persistence and resume support.
+4. Add a backend API for accounts, server-authoritative games, bot moves, and synced player data.
+5. Connect each screen to repositories and provide loading, empty, and error states.
 
-## Variabel Lingkungan (usulan)
+The planned production architecture is Flutter client → HTTPS API → FastAPI and PostgreSQL. Bot and AI credentials must remain on the server. No API endpoint or secret is configured in this repository yet.
 
-| Variabel | Keterangan |
-|---|---|
-| `APP_ENV` | `development`, `staging`, atau `production` |
-| `DATABASE_URL` | Koneksi PostgreSQL |
-| `JWT_SECRET` | Kunci penandatangan JWT |
-| `JWT_ACCESS_TTL_MIN` | Umur access token (15-30 menit) |
-| `GOOGLE_CLIENT_ID` | Untuk verifikasi Google ID token |
-| `GEMINI_API_KEY` | Hanya di server, tidak pernah dikirim ke aplikasi |
-| `BOT_MODEL_PATH` | Lokasi berkas model ONNX |
-| `BOT_MODEL_VERSION` | Versi model aktif |
+## Product documents
 
-Mock Google login hanya aktif bila `APP_ENV` bukan `production`.
-
-## Kelompok API
-
-`/auth` · `/me` · `/games` · `/stats` · `/leaderboard` · `/puzzles` · `/tips` · `/admin`
-
-Endpoint yang mengubah hasil atau XP bersifat idempoten agar aman dikirim ulang saat koneksi terputus.
-
-
-## Target Kinerja
-
-- Respons bot p95 maksimal 1 detik, langkah ilegal 0%
-- Endpoint non-bot p95 di bawah 500 ms
-- Crash-free sessions minimal 99%
-- Resume game berhasil minimal 99%
-
-## Peta Jalan
-
-| Versi | Cakupan |
-|---|---|
-| 1.0 (MVP) | Auth, drafting, papan, bot ML, 6 power, save/resume, statistik, XP, Leaderboard, kelola pengguna dan pertandingan |
-| 1.1 | Latihan puzzle, reward XP puzzle, Daily Chess Tip |
-| 1.2 | Manajemen puzzle, AI Puzzle Generator, manajemen tips, RBAC granular, audit log |
-
-Di luar cakupan: multiplayer real-time, chat, pembelian dalam aplikasi, turnamen, dan bot offline di perangkat.
+- [Business requirements](docs/BRD_ChessWar_Mobile.pdf)
+- [Product requirements](docs/PRD_ChessWar_Mobile.pdf)

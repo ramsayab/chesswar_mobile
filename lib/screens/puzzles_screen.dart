@@ -59,7 +59,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const MockupHeader(title: 'Latihan Puzzle'),
+        const AppHeader(title: 'Latihan Puzzle'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(

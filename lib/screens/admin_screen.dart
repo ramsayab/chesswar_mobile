@@ -16,7 +16,7 @@ class AdminScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        MockupHeader(
+        AppHeader(
           title: 'Panel Admin',
           onBack: onBack,
         ),

@@ -24,7 +24,7 @@ class _StatsHistoryScreenState extends State<StatsHistoryScreen> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        MockupHeader(
+        AppHeader(
           title: 'Statistik & Riwayat',
           onBack: widget.onBack,
         ),

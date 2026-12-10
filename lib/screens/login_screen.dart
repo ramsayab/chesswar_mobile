@@ -3,126 +3,47 @@ import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
 class LoginScreen extends StatelessWidget {
-  final VoidCallback onLoginSuccess;
   final VoidCallback onGoToRegister;
 
-  const LoginScreen({
-    super.key,
-    required this.onLoginSuccess,
-    required this.onGoToRegister,
-  });
+  const LoginScreen({super.key, required this.onGoToRegister});
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const MockupHeader(title: 'Masuk'),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            children: [
-              const SizedBox(height: 12),
-              Center(
-                child: Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: AppColors.cardBg,
-                    border: Border.all(color: AppColors.inkDark, width: 1.5),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      '♚',
-                      style: TextStyle(
-                        fontSize: 28,
-                        color: AppColors.inkDark,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Center(
-                child: Text(
-                  'Selamat datang kembali di Chess War',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              const FormLabel(text: 'EMAIL'),
-              const InputBox(initialValue: 'nama@email.com'),
-              const FormLabel(text: 'KATA SANDI'),
-              const InputBox(
-                initialValue: 'password123',
-                obscureText: true,
-                suffix: 'Tampil',
-              ),
-              const SizedBox(height: 22),
-              PrimaryButton(
-                label: 'MASUK',
-                onPressed: onLoginSuccess,
-              ),
-              const Row(
-                children: [
-                  Expanded(child: Divider(color: AppColors.line)),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      'atau masuk dengan',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  ),
-                  Expanded(child: Divider(color: AppColors.line)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              OutlineButton(
-                label: 'Akun Google',
-                leading: Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.inkDark),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'G',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.inkDark,
-                      ),
-                    ),
-                  ),
-                ),
-                onPressed: onLoginSuccess,
-              ),
-              const SizedBox(height: 20),
-              Center(
-                child: TextButton(
-                  onPressed: onGoToRegister,
-                  child: const Text(
-                    'Belum punya akun? Daftar',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.inkDark,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+  void _showNotConnected(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Login belum terhubung ke layanan akun.')),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          const AppHeader(title: 'Masuk'),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: AppColors.inkDark, borderRadius: BorderRadius.circular(22)),
+                  child: const Row(children: [Icon(Icons.grid_4x4_rounded, color: AppColors.lime, size: 30), SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Kembali ke papan', style: TextStyle(color: AppColors.white, fontSize: 18, fontWeight: FontWeight.w800)), SizedBox(height: 4), Text('Masuk ke akun ChessWar kamu.', style: TextStyle(color: Color(0xFFD2D8C9), fontSize: 12))]))]),
+                ),
+                const SizedBox(height: 22),
+                const FormLabel(text: 'EMAIL'),
+                const InputBox(placeholder: 'nama@email.com'),
+                const FormLabel(text: 'KATA SANDI'),
+                const InputBox(placeholder: 'Masukkan kata sandi', obscureText: true),
+                const SizedBox(height: 20),
+                PrimaryButton(label: 'MASUK', onPressed: () => _showNotConnected(context)),
+                const SizedBox(height: 15),
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(color: AppColors.goldLight, borderRadius: BorderRadius.circular(13)),
+                  child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.info_outline_rounded, color: AppColors.goldDark, size: 18), SizedBox(width: 9), Expanded(child: Text('Layanan akun belum dihubungkan. Form ini belum mengirim atau memverifikasi data.', style: TextStyle(fontSize: 11, height: 1.4, color: AppColors.inkDark)))]),
+                ),
+                const SizedBox(height: 16),
+                Center(child: TextButton(onPressed: onGoToRegister, child: const Text('Belum punya akun? Daftar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.inkDark)))),
+              ],
+            ),
+          ),
+        ],
+      );
 }

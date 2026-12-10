@@ -3,217 +3,47 @@ import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
 class ProfileScreen extends StatelessWidget {
-  final VoidCallback onOpenAdmin;
-  final VoidCallback onLogout;
+  final VoidCallback onOpenLogin;
 
-  const ProfileScreen({
-    super.key,
-    required this.onOpenAdmin,
-    required this.onLogout,
-  });
+  const ProfileScreen({super.key, required this.onOpenLogin});
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const MockupHeader(title: 'Profil'),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            children: [
-              const SizedBox(height: 12),
-              // Avatar with plus badge
-              Center(
-                child: Stack(
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AppHeader(title: 'Profil'),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 82,
-                      height: 82,
-                      decoration: BoxDecoration(
-                        color: AppColors.boardLight,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.inkDark, width: 2),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'A',
-                          style: TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.inkDark,
-                          ),
-                        ),
-                      ),
+                      width: 104,
+                      height: 104,
+                      decoration: BoxDecoration(color: AppColors.inkDark, borderRadius: BorderRadius.circular(34)),
+                      child: const Icon(Icons.person_outline_rounded, size: 56, color: AppColors.lime),
                     ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.inkDark, width: 1.8),
-                        ),
-                        child: const Icon(
-                          Icons.add,
-                          size: 16,
-                          color: AppColors.inkDark,
-                        ),
+                    const SizedBox(height: 22),
+                    const Text('Main sebagai tamu', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: -.4, color: AppColors.inkDark)),
+                    const SizedBox(height: 8),
+                    const Text('Masuk untuk menghubungkan akun dan melihat profil serta progres permainanmu.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.muted)),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: onOpenLogin,
+                        icon: const Icon(Icons.login_rounded, size: 18),
+                        label: const Text('MASUK / DAFTAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.coral, foregroundColor: AppColors.white, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-              // User Name
-              const Center(
-                child: Text(
-                  'Asep Surasep',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.inkDark,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Center(
-                child: Text(
-                  '@asep  |  Lv. 1  |  825 XP',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.muted,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Menu Items
-              _ProfileMenuItem(
-                title: 'Ubah nama dan username',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Dialog Ubah Nama & Username')),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              _ProfileMenuItem(
-                title: 'Ubah kata sandi',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Dialog Ubah Kata Sandi')),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              _ProfileMenuItem(
-                title: 'Ubah foto (kamera / galeri)',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Dialog Ubah Foto')),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              _ProfileMenuItem(
-                title: 'Panel Admin',
-                badge: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.gold,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    'ADMIN',
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                onTap: onOpenAdmin,
-              ),
-
-              const SizedBox(height: 24),
-              // KELUAR button
-              DangerOutlineButton(
-                label: 'KELUAR',
-                onPressed: onLogout,
-              ),
-              const SizedBox(height: 8),
-              const Center(
-                child: Text(
-                  'Panel Admin hanya tampil untuk peran admin',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
+            ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ProfileMenuItem extends StatelessWidget {
-  final String title;
-  final Widget? badge;
-  final VoidCallback onTap;
-
-  const _ProfileMenuItem({
-    required this.title,
-    this.badge,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: AppColors.cardBg,
-          border: Border.all(color: AppColors.line),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.inkDark,
-                ),
-              ),
-            ),
-            if (badge != null) ...[
-              badge!,
-              const SizedBox(width: 8),
-            ],
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.muted,
-              size: 20,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+        ],
+      );
 }
