@@ -1,0 +1,26 @@
+Integrasikan dua model catur Easy dan Hard.
+
+File model:
+- Easy: model\easy_int8.onnx
+- Hard INT8: model\hard_int8.onnx
+
+Kedua model menggunakan input float32 berbentuk (1, 19, 8, 8), dengan nilai 0 atau 1. Jangan normalisasi atau membagi input dengan 255.
+Orientasi papan sama dengan python-chess: a1 = square 0, h8 = square 63; baris tensor adalah rank dan kolom adalah file.
+
+Urutan channel:
+0-5  = bidak putih: pion, kuda, gajah, benteng, ratu, raja
+6-11 = bidak hitam: pion, kuda, gajah, benteng, ratu, raja
+12   = giliran: seluruh bidang 1 jika putih jalan, seluruh bidang 0 jika hitam jalan
+13   = hak rokade putih sisi raja, bidang konstan 0 atau 1
+14   = hak rokade putih sisi menteri, bidang konstan 0 atau 1
+15   = hak rokade hitam sisi raja, bidang konstan 0 atau 1
+16   = hak rokade hitam sisi menteri, bidang konstan 0 atau 1
+17   = petak en passant, one-hot atau seluruhnya 0
+18   = petak tujuan legal. Isi 1 jika setidaknya satu langkah legal menuju petak itu.
+
+Model menghasilkan 4096 logits. Indeks langkah = from_square * 64 + to_square.
+Sebelum memilih langkah, buat daftar langkah legal menggunakan rules engine aplikasi, lalu pilih logit tertinggi hanya di antara langkah legal. Jangan memilih argmax dari semua 4096 kelas tanpa legal-move masking.
+
+Promosi berbagi kelas dengan langkah lain yang punya petak asal dan tujuan sama. Jika promosi dipilih, gunakan varian promosi legal yang didukung aplikasi, biasanya ratu. Jika posisi terminal dan tidak ada langkah legal, jangan panggil model.
+
+Plane tujuan legal saat training dibuat dengan python-chess untuk catur standar. Jika rules engine aplikasi memakai aturan varian, bangun channel 18 sesuai aturan aplikasi dan tetap mask output dengan daftar langkah legal dari engine tersebut. Model belum tentu bisa memainkan langkah varian yang tidak ada di data training.

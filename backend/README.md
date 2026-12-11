@@ -1,0 +1,44 @@
+# ChessWar backend
+
+FastAPI API and PostgreSQL database for the ChessWar Flutter app. The API creates the initial database schema at startup. Registering through the public API always creates a `user` role; admin access can only be bootstrapped with server environment variables.
+
+## Run with Docker
+
+```sh
+cd backend
+cp .env.example .env
+docker compose up --build
+```
+
+API docs: <http://localhost:8000/docs>  
+Health check: <http://localhost:8000/health>
+
+Set `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_USERNAME`, and `BOOTSTRAP_ADMIN_PASSWORD` in `.env` before starting to create or promote a super admin. Use a long random `JWT_SECRET` outside local development.
+
+## Run locally
+
+Start PostgreSQL, create a database, then install and run:
+
+```sh
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env  # PowerShell; use cp on macOS/Linux
+uvicorn app.main:app --reload
+```
+
+Set `DATABASE_URL` in `.env` to the local PostgreSQL connection. Tables are created automatically when the API starts. A bootstrap super admin is optional.
+
+## API overview
+
+- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
+- `GET/PATCH /api/v1/users/me`, `GET /api/v1/users/me/stats`, `GET /api/v1/users/leaderboard`
+- `POST /api/v1/matches`, `GET /api/v1/matches/me`
+- `GET/PUT/DELETE /api/v1/saved-game`
+- `GET /api/v1/puzzles`, `GET /api/v1/puzzles/{id}`, `POST /api/v1/puzzles/{id}/attempt`
+- `POST/DELETE /api/v1/puzzles` (admin)
+- `GET /api/v1/tips`, `POST/DELETE /api/v1/tips` (admin)
+
+Authenticated endpoints use `Authorization: Bearer <access_token>`. Match XP is awarded by the server according to difficulty and outcome. Puzzle solutions are never included in public API responses.

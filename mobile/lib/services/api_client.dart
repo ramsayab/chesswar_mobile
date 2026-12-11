@@ -1,0 +1,91 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+
+  const ApiException(this.statusCode, this.message);
+
+  @override
+  String toString() => message;
+}
+
+class ApiClient {
+  static const baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://10.0.2.2:8000/api/v1',
+  );
+  static const _tokenKey = 'chesswar_access_token';
+  static const _storage = FlutterSecureStorage();
+
+  final http.Client _http;
+
+  ApiClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
+
+  Future<void> saveToken(String token) =>
+      _storage.write(key: _tokenKey, value: token);
+  Future<String?> readToken() => _storage.read(key: _tokenKey);
+  Future<void> clearToken() => _storage.delete(key: _tokenKey);
+
+  Future<dynamic> get(String path, {bool authenticated = true}) =>
+      _request('GET', path, authenticated: authenticated);
+
+  Future<dynamic> post(
+    String path, {
+    Object? body,
+    bool authenticated = true,
+  }) => _request('POST', path, body: body, authenticated: authenticated);
+
+  Future<dynamic> put(String path, {Object? body}) =>
+      _request('PUT', path, body: body);
+
+  Future<dynamic> patch(String path, {Object? body}) =>
+      _request('PATCH', path, body: body);
+
+  Future<dynamic> delete(String path) => _request('DELETE', path);
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Object? body,
+    bool authenticated = true,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final headers = <String, String>{'Accept': 'application/json'};
+    if (body != null) headers['Content-Type'] = 'application/json';
+    if (authenticated) {
+      final token = await readToken();
+      if (token != null) headers['Authorization'] = 'Bearer $token';
+    }
+    final encodedBody = body == null ? null : jsonEncode(body);
+    final response = switch (method) {
+      'GET' => await _http.get(uri, headers: headers),
+      'POST' => await _http.post(uri, headers: headers, body: encodedBody),
+      'PUT' => await _http.put(uri, headers: headers, body: encodedBody),
+      'PATCH' => await _http.patch(uri, headers: headers, body: encodedBody),
+      'DELETE' => await _http.delete(uri, headers: headers),
+      _ => throw ArgumentError.value(method, 'method'),
+    };
+
+    dynamic data;
+    if (response.body.isNotEmpty) {
+      try {
+        data = jsonDecode(response.body);
+      } on FormatException {
+        data = null;
+      }
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode == 401) await clearToken();
+      final detail = data is Map ? data['detail'] : null;
+      throw ApiException(
+        response.statusCode,
+        detail is String ? detail : 'Permintaan gagal (${response.statusCode})',
+      );
+    }
+    return data;
+  }
+}
