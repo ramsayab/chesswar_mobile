@@ -3,11 +3,41 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_admin
 from app.models import Match, MatchOutcome, User
-from app.schemas import MatchCreate, MatchOut
+from app.schemas import AdminMatchOut, MatchCreate, MatchOut
 
 router = APIRouter(prefix="/matches", tags=["matches"])
+
+
+@router.get("/admin", response_model=list[AdminMatchOut])
+def list_all_matches(
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> list[dict]:
+    rows = db.execute(
+        select(Match, User.username, User.email)
+        .join(User, User.id == Match.user_id)
+        .order_by(desc(Match.created_at))
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "id": match.id,
+            "outcome": match.outcome,
+            "total_time": match.total_time,
+            "power_type": match.power_type,
+            "difficulty": match.difficulty,
+            "xp_earned": match.xp_earned,
+            "bot_model_version": match.bot_model_version,
+            "move_history": match.move_history,
+            "created_at": match.created_at,
+            "username": username,
+            "email": email,
+        }
+        for match, username, email in rows
+    ]
 
 
 def _xp_for(outcome: MatchOutcome, difficulty: int) -> int:

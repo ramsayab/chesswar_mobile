@@ -21,6 +21,9 @@ services:
       DATABASE_URL: postgresql+psycopg://chesswar:chesswar@db:5432/chesswar
       JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-278354220873-lojdekgksciohedtt3q3f3qhn6vms3c5.apps.googleusercontent.com}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}

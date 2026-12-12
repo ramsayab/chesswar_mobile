@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
-from app.models import User, UserRole
+from app.models import Puzzle, PuzzleDifficulty, PuzzleSide, PuzzleSource, User, UserRole
 from app.routers import auth, matches, puzzles, saved_games, tips, users
 from app.security import hash_password
 
@@ -15,22 +15,41 @@ def initialize_database() -> None:
     email = settings.bootstrap_admin_email
     username = settings.bootstrap_admin_username
     password = settings.bootstrap_admin_password
-    if not (email and username and password):
-        return
-
     with SessionLocal() as db:
-        admin = db.query(User).filter(User.email == email.strip().lower()).one_or_none()
-        if admin is None:
-            admin = User(
-                full_name="ChessWar Admin",
-                username=username.strip().lower(),
-                email=email.strip().lower(),
-                password_hash=hash_password(password),
-                role=UserRole.super_admin,
-            )
-            db.add(admin)
-        else:
-            admin.role = UserRole.super_admin
+        if email and username and password:
+            admin = db.query(User).filter(User.email == email.strip().lower()).one_or_none()
+            if admin is None:
+                admin = User(
+                    full_name="ChessWar Admin",
+                    username=username.strip().lower(),
+                    email=email.strip().lower(),
+                    password_hash=hash_password(password),
+                    role=UserRole.super_admin,
+                )
+                db.add(admin)
+            else:
+                admin.role = UserRole.super_admin
+        seeds = [
+            ("Mate dalam Satu: Ratu dan Raja", PuzzleDifficulty.easy,
+             "7k/8/5KQ1/8/8/8/8/8 w - - 0 1", "g6g7"),
+            ("Mate dalam Satu: Serangan dari Samping", PuzzleDifficulty.medium,
+             "k7/8/1QK5/8/8/8/8/8 w - - 0 1", "b6b7"),
+            ("Mate dalam Satu: Raja Terpojok", PuzzleDifficulty.hard,
+             "8/8/8/8/8/1qk5/8/K7 b - - 0 1", "b3b2"),
+        ]
+        for name, difficulty, fen, move in seeds:
+            if db.query(Puzzle).filter(Puzzle.name == name).first() is None:
+                db.add(Puzzle(
+                    name=name,
+                    difficulty=difficulty,
+                    diff_label="Mate dalam 1",
+                    fen=fen,
+                    description="Temukan langkah skakmat dalam satu langkah.",
+                    side_to_move=PuzzleSide.black if " b " in fen else PuzzleSide.white,
+                    solution=[move],
+                    moves_limit=1,
+                    source=PuzzleSource.manual,
+                ))
         db.commit()
 
 

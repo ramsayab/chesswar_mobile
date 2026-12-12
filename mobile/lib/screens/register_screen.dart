@@ -68,6 +68,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  Future<void> _registerWithGoogle() async {
+    setState(() => _loading = true);
+    try {
+      final user = await widget.authService.signInWithGoogle();
+      if (mounted) widget.onAuthenticated(user);
+    } on ApiException catch (error) {
+      _showMessage(error.message);
+    } catch (_) {
+      _showMessage('Daftar dengan Google gagal. Silakan coba lagi.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -124,6 +138,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 12),
               const LinearProgressIndicator(color: AppColors.coral),
             ],
+            const SizedBox(height: 14),
+            const Row(
+              children: [
+                Expanded(child: Divider()),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('atau', style: TextStyle(color: AppColors.muted)),
+                ),
+                Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: 12),
+            GoogleAuthButton(
+              label: 'DAFTAR DENGAN GOOGLE',
+              onPressed: _loading ? null : _registerWithGoogle,
+            ),
             const SizedBox(height: 12),
             Center(
               child: TextButton(

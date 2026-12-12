@@ -102,15 +102,17 @@ class ProfileScreen extends StatelessWidget {
                       label: const Text('KELUAR'),
                     ),
                   ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: onOpenStats,
-                    icon: const Icon(Icons.query_stats_rounded, size: 18),
-                    label: const Text('STATISTIK & RIWAYAT'),
+                if (user != null) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: onOpenStats,
+                      icon: const Icon(Icons.query_stats_rounded, size: 18),
+                      label: const Text('STATISTIK & RIWAYAT'),
+                    ),
                   ),
-                ),
+                ],
                 if (user?.isAdmin ?? false) ...[
                   const SizedBox(height: 10),
                   SizedBox(

@@ -6,12 +6,7 @@ class AppHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final Widget? trailing;
 
-  const AppHeader({
-    super.key,
-    required this.title,
-    this.onBack,
-    this.trailing,
-  });
+  const AppHeader({super.key, required this.title, this.onBack, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -25,8 +20,11 @@ class AppHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               child: const Padding(
                 padding: EdgeInsets.all(4.0),
-                child: Icon(Icons.arrow_back_ios_new_rounded,
-                    size: 18, color: AppColors.inkDark),
+                child: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 18,
+                  color: AppColors.inkDark,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -98,6 +96,46 @@ class PrimaryButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class GoogleAuthButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+
+  const GoogleAuthButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    height: 46,
+    child: OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: const Text(
+        'G',
+        style: TextStyle(
+          color: Color(0xFF4285F4),
+          fontSize: 19,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      label: Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.inkDark,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      style: OutlinedButton.styleFrom(
+        side: const BorderSide(color: AppColors.line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    ),
+  );
 }
 
 class OutlineButton extends StatelessWidget {
@@ -232,8 +270,9 @@ class InputBox extends StatelessWidget {
           Expanded(
             child: TextField(
               controller: TextEditingController(text: initialValue)
-                ..selection =
-                    TextSelection.collapsed(offset: initialValue.length),
+                ..selection = TextSelection.collapsed(
+                  offset: initialValue.length,
+                ),
               obscureText: obscureText,
               onChanged: onChanged,
               style: const TextStyle(
@@ -245,8 +284,10 @@ class InputBox extends StatelessWidget {
                 border: InputBorder.none,
                 isDense: true,
                 hintText: placeholder,
-                hintStyle:
-                    const TextStyle(color: AppColors.muted, fontSize: 13),
+                hintStyle: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 13,
+                ),
               ),
             ),
           ),
@@ -367,14 +408,34 @@ class AppBottomNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => NavigationBar(
-        selectedIndex: currentIndex,
-        onDestinationSelected: onTap,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Beranda'),
-          NavigationDestination(icon: Icon(Icons.sports_esports_outlined), selectedIcon: Icon(Icons.sports_esports), label: 'Arena'),
-          NavigationDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: 'Puzzle'),
-          NavigationDestination(icon: Icon(Icons.leaderboard_outlined), selectedIcon: Icon(Icons.leaderboard), label: 'Leaderboard'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profil'),
-        ],
-      );
+    selectedIndex: currentIndex,
+    onDestinationSelected: onTap,
+    destinations: const [
+      NavigationDestination(
+        icon: Icon(Icons.home_outlined),
+        selectedIcon: Icon(Icons.home),
+        label: 'Beranda',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.sports_esports_outlined),
+        selectedIcon: Icon(Icons.sports_esports),
+        label: 'Arena',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.extension_outlined),
+        selectedIcon: Icon(Icons.extension),
+        label: 'Puzzle',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.leaderboard_outlined),
+        selectedIcon: Icon(Icons.leaderboard),
+        label: 'Leaderboard',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.person_outline),
+        selectedIcon: Icon(Icons.person),
+        label: 'Profil',
+      ),
+    ],
+  );
 }

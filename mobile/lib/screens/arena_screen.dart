@@ -4,8 +4,13 @@ import '../widgets/common_widgets.dart';
 
 class ArenaScreen extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>> onContinueToDraft;
+  final bool adminMode;
 
-  const ArenaScreen({super.key, required this.onContinueToDraft});
+  const ArenaScreen({
+    super.key,
+    required this.onContinueToDraft,
+    this.adminMode = false,
+  });
 
   @override
   State<ArenaScreen> createState() => _ArenaScreenState();
@@ -57,7 +62,10 @@ class _ArenaScreenState extends State<ArenaScreen> {
 
               const SizedBox(height: 20),
               PrimaryButton(
-                label: 'LANJUT KE DRAFT',
+                label:
+                    widget.adminMode
+                        ? 'LANJUT KE PILIHAN POWER'
+                        : 'LANJUT KE DRAFT',
                 onPressed: () {
                   widget.onContinueToDraft(levels[selectedIndex]);
                 },

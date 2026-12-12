@@ -1,9 +1,20 @@
+import re
 import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models import MatchOutcome, PowerType, PuzzleDifficulty, PuzzleSide, PuzzleSource, UserRole
+
+
+_UCI_MOVE_PATTERN = re.compile(r"^[a-h][1-8][a-h][1-8][qrbn]?$", re.IGNORECASE)
+
+
+def _normalize_uci_moves(moves: list[str], error_message: str) -> list[str]:
+    normalized = [move.lower() for move in moves]
+    if any(_UCI_MOVE_PATTERN.fullmatch(move) is None for move in normalized):
+        raise ValueError(error_message)
+    return normalized
 
 
 class UserOut(BaseModel):
@@ -35,6 +46,10 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class GoogleLoginIn(BaseModel):
+    id_token: str = Field(min_length=100, max_length=10000)
+
+
 class AuthOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -44,6 +59,23 @@ class AuthOut(BaseModel):
 class UserUpdateIn(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     avatar_url: str | None = Field(default=None, max_length=2048)
+
+
+class AdminUserCreate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    role: UserRole = UserRole.user
+
+
+class AdminUserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    username: str | None = Field(default=None, min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
+    email: EmailStr | None = None
+    role: UserRole | None = None
+    total_xp: int | None = Field(default=None, ge=0)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
 
 
 class MatchCreate(BaseModel):
@@ -67,6 +99,11 @@ class MatchOut(BaseModel):
     bot_model_version: str
     move_history: list[str]
     created_at: datetime
+
+
+class AdminMatchOut(MatchOut):
+    username: str
+    email: EmailStr
 
 
 class SavedGameUpsert(BaseModel):
@@ -100,10 +137,39 @@ class PuzzleCreate(BaseModel):
     @field_validator("solution")
     @classmethod
     def validate_uci_moves(cls, moves: list[str]) -> list[str]:
-        for move in moves:
-            if len(move) not in (4, 5) or not move[:2].isalpha() or not move[2:4].isalnum():
-                raise ValueError("Setiap langkah solusi harus berupa UCI, contoh e2e4")
-        return moves
+        return _normalize_uci_moves(
+            moves, "Setiap langkah solusi harus berupa UCI, contoh e2e4"
+        )
+
+
+class PuzzleGenerateIn(BaseModel):
+    difficulty: PuzzleDifficulty
+    moves_limit: int = Field(ge=1, le=4)
+
+
+class PuzzleGeneratedDraft(PuzzleCreate):
+    source: PuzzleSource = PuzzleSource.ai
+
+
+class PuzzleUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=160)
+    difficulty: PuzzleDifficulty | None = None
+    diff_label: str | None = Field(default=None, min_length=2, max_length=80)
+    fen: str | None = Field(default=None, min_length=10, max_length=256)
+    description: str | None = Field(default=None, max_length=5000)
+    side_to_move: PuzzleSide | None = None
+    solution: list[str] | None = Field(default=None, min_length=1, max_length=100)
+    moves_limit: int | None = Field(default=None, ge=1, le=50)
+    source: PuzzleSource | None = None
+
+    @field_validator("solution")
+    @classmethod
+    def validate_optional_uci_moves(cls, moves: list[str] | None) -> list[str] | None:
+        if moves is None:
+            return None
+        return _normalize_uci_moves(
+            moves, "Setiap langkah solusi harus berupa UCI, contoh e2e4"
+        )
 
 
 class PuzzleOut(BaseModel):
@@ -121,16 +187,19 @@ class PuzzleOut(BaseModel):
     created_at: datetime
 
 
+class PuzzleAdminOut(PuzzleOut):
+    solution: list[str]
+
+
 class PuzzleAttemptIn(BaseModel):
     moves: list[str] = Field(min_length=1, max_length=100)
 
     @field_validator("moves")
     @classmethod
     def validate_uci_moves(cls, moves: list[str]) -> list[str]:
-        for move in moves:
-            if len(move) not in (4, 5) or not move[:2].isalpha() or not move[2:4].isalnum():
-                raise ValueError("Setiap langkah harus berupa UCI, contoh e2e4")
-        return moves
+        return _normalize_uci_moves(
+            moves, "Setiap langkah harus berupa UCI, contoh e2e4"
+        )
 
 
 class PuzzleMoveOut(BaseModel):
@@ -154,12 +223,27 @@ class TipCreate(BaseModel):
     author: str = Field(min_length=2, max_length=120)
 
 
+class TipUpdate(BaseModel):
+    tip: str | None = Field(default=None, min_length=5, max_length=5000)
+    author: str | None = Field(default=None, min_length=2, max_length=120)
+
+
 class TipOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     tip: str
     author: str
+    created_at: datetime
+
+
+class AuditLogOut(BaseModel):
+    id: int
+    actor_username: str | None
+    action: str
+    target_type: str
+    target_id: str | None
+    details: dict
     created_at: datetime
 
 

@@ -1,8 +1,17 @@
+import 'package:google_sign_in/google_sign_in.dart';
+
 import '../models/app_user.dart';
 import 'api_client.dart';
 
 class AuthService {
+  static const _googleWebClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue:
+        '278354220873-lojdekgksciohedtt3q3f3qhn6vms3c5.apps.googleusercontent.com',
+  );
+
   final ApiClient api;
+  Future<void>? _googleInitialization;
 
   AuthService({ApiClient? api}) : api = api ?? ApiClient();
 
@@ -43,6 +52,29 @@ class AuthService {
     return AppUser.fromJson(result['user'] as Map<String, dynamic>);
   }
 
+  Future<void> _initializeGoogleSignIn() =>
+      _googleInitialization ??= GoogleSignIn.instance.initialize(
+        serverClientId: _googleWebClientId,
+      );
+
+  Future<AppUser> signInWithGoogle() async {
+    await _initializeGoogleSignIn();
+    final account = await GoogleSignIn.instance.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw StateError('Google tidak mengembalikan ID token.');
+    }
+    final result =
+        await api.post(
+              '/auth/google',
+              authenticated: false,
+              body: {'id_token': idToken},
+            )
+            as Map<String, dynamic>;
+    await api.saveToken(result['access_token'] as String);
+    return AppUser.fromJson(result['user'] as Map<String, dynamic>);
+  }
+
   Future<AppUser?> restoreSession() async {
     if (await api.readToken() == null) return null;
     try {
@@ -54,5 +86,14 @@ class AuthService {
     }
   }
 
-  Future<void> logout() => api.clearToken();
+  Future<void> logout() async {
+    await api.clearToken();
+    if (_googleInitialization != null) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {
+        // Local ChessWar logout should still succeed if Google sign-out fails.
+      }
+    }
+  }
 }

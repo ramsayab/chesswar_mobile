@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:chess/chess.dart' as chess;
 import '../models/custom_power.dart';
@@ -58,10 +60,15 @@ class _GameplayScreenState extends State<GameplayScreen> {
   bool _botThinking = false;
   int _kingLives = 2;
   bool _endDispatched = false;
+  MatchResult? _finalResult;
   final List<String> _moveLog = [];
   final List<String> _fenHistory = [];
   final Map<String, int> _positionCounts = {};
   final Stopwatch _elapsed = Stopwatch();
+  final Stopwatch _turnClock = Stopwatch();
+  Timer? _clockTicker;
+  Duration _whiteClockTime = Duration.zero;
+  Duration _blackClockTime = Duration.zero;
   int _elapsedBeforeResume = 0;
   bool _savingGame = false;
 
@@ -74,12 +81,20 @@ class _GameplayScreenState extends State<GameplayScreen> {
       _power = CustomPower.byId(_powerIdFromApi(saved['power_type'] as String));
       _kingLives = saved['king_lives'] as int? ?? 2;
       _elapsedBeforeResume = saved['elapsed_time'] as int? ?? 0;
+      _whiteClockTime = Duration(seconds: _elapsedBeforeResume ~/ 2);
+      _blackClockTime = Duration(
+        seconds: _elapsedBeforeResume - _whiteClockTime.inSeconds,
+      );
       _moveLog.addAll((saved['move_history'] as List?)?.cast<String>() ?? []);
     }
     _syncBoardPieces();
     _fenHistory.add(_game.fen);
     _recordPosition();
     _elapsed.start();
+    _turnClock.start();
+    _clockTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_finishedPosition) {
@@ -97,11 +112,17 @@ class _GameplayScreenState extends State<GameplayScreen> {
     specialMoveDots = [];
     captureRings = [];
     _kingLives = 2;
+    _whiteClockTime = Duration.zero;
+    _blackClockTime = Duration.zero;
+    _turnClock
+      ..reset()
+      ..start();
     _elapsedBeforeResume = 0;
     _elapsed
       ..reset()
       ..start();
     _endDispatched = false;
+    _finalResult = null;
     _moveLog.clear();
     _fenHistory
       ..clear()
@@ -121,6 +142,10 @@ class _GameplayScreenState extends State<GameplayScreen> {
         if (_moveLog.isNotEmpty) _moveLog.removeLast();
       }
       _game.load(_fenHistory.last, check_validity: false);
+      _turnClock
+        ..stop()
+        ..reset()
+        ..start();
       selectedSquare = null;
       moveDots = [];
       specialMoveDots = [];
@@ -130,6 +155,45 @@ class _GameplayScreenState extends State<GameplayScreen> {
       _recordPosition();
       _syncBoardPieces();
     });
+  }
+
+  void _switchClockAfterMove() {
+    final elapsed = _turnClock.elapsed;
+    if (_game.turn == chess.Chess.WHITE) {
+      _whiteClockTime += elapsed;
+    } else {
+      _blackClockTime += elapsed;
+    }
+    _turnClock
+      ..stop()
+      ..reset()
+      ..start();
+  }
+
+  String _clockText(bool white) {
+    var duration = white ? _whiteClockTime : _blackClockTime;
+    if (!_endDispatched &&
+        _turnClock.isRunning &&
+        (_game.turn == chess.Chess.WHITE) == white) {
+      duration += _turnClock.elapsed;
+    }
+    final seconds = duration.inSeconds;
+    final minutesText = (seconds ~/ 60).toString().padLeft(2, '0');
+    final secondsText = (seconds % 60).toString().padLeft(2, '0');
+    return '$minutesText:$secondsText';
+  }
+
+  void _stopActiveClock() {
+    if (!_turnClock.isRunning) return;
+    final elapsed = _turnClock.elapsed;
+    if (_game.turn == chess.Chess.WHITE) {
+      _whiteClockTime += elapsed;
+    } else {
+      _blackClockTime += elapsed;
+    }
+    _turnClock
+      ..stop()
+      ..reset();
   }
 
   void _syncBoardPieces() {
@@ -188,6 +252,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
           final from = selectedSquare!;
           final promote = boardPieces[from] == 'P' && square ~/ 8 == 7;
           final selectedMove = move.first;
+          _switchClockAfterMove();
           _moveLog.add(
             selectedMove['san'] as String? ??
                 '${_squareName(from)}-${_squareName(square)}',
@@ -420,6 +485,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
           _power.id == CustomPowerId.undyingKing && _kingLives == 2,
     );
     if (fen == null) return;
+    _switchClockAfterMove();
     final name = _squareName(from);
     final destination = _squareName(to);
     _game.load(fen, check_validity: false);
@@ -658,6 +724,8 @@ class _GameplayScreenState extends State<GameplayScreen> {
       );
     }
     _endDispatched = true;
+    _finalResult = result;
+    _stopActiveClock();
     if (widget.initialGameState != null) {
       widget.onClearSavedGame?.call();
     }
@@ -698,25 +766,27 @@ class _GameplayScreenState extends State<GameplayScreen> {
             ),
             title: Text(result.title, textAlign: TextAlign.center),
             content: Text(
-              '${result.reason}\n\nPapan tetap terbuka agar kamu bisa menganalisis langkah terakhir.',
+              '${result.reason}\n\nTekan OKE untuk melihat papan akhir.',
               textAlign: TextAlign.center,
             ),
             actionsAlignment: MainAxisAlignment.center,
             actions: [
               FilledButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('ANALISIS PAPAN'),
-              ),
-              TextButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  widget.onGameOver(result);
-                },
-                child: const Text('RINGKASAN'),
+                child: const Text('OKE'),
               ),
             ],
           ),
     );
+  }
+
+  void _handleBack() {
+    final result = _finalResult;
+    if (result != null) {
+      widget.onGameOver(result);
+    } else {
+      widget.onBack();
+    }
   }
 
   Future<void> _playBotMove() async {
@@ -734,6 +804,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
         return;
       }
       final moveSan = _game.move_to_san(move);
+      _switchClockAfterMove();
       setState(() {
         _game.move(move);
         _moveLog.add(moveSan);
@@ -753,6 +824,14 @@ class _GameplayScreenState extends State<GameplayScreen> {
     } finally {
       _botThinking = false;
     }
+  }
+
+  @override
+  void dispose() {
+    _clockTicker?.cancel();
+    _turnClock.stop();
+    _elapsed.stop();
+    super.dispose();
   }
 
   void _openMenuArena() {
@@ -777,10 +856,6 @@ class _GameplayScreenState extends State<GameplayScreen> {
               Navigator.pop(context);
               _undoLastTurn();
             },
-            onForceMove: () {
-              Navigator.pop(context);
-              if (_game.turn == chess.Chess.BLACK) _playBotMove();
-            },
             onNewGame: () {
               Navigator.pop(context);
               setState(() => _resetBoard());
@@ -790,7 +865,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
             },
             onSaveAndExit: () {
               Navigator.pop(context);
-              widget.onBack();
+              _handleBack();
             },
           ),
     );
@@ -800,418 +875,432 @@ class _GameplayScreenState extends State<GameplayScreen> {
   Widget build(BuildContext context) {
     final boardSize =
         (MediaQuery.sizeOf(context).width - 40).clamp(260.0, 420.0).toDouble();
-    return Column(
-      children: [
-        // Header with more_vert icon
-        AppHeader(
-          title:
-              'Bot ${widget.difficulty.name[0].toUpperCase()}${widget.difficulty.name.substring(1)}',
-          onBack: widget.onBack,
-          trailing:
-              widget.isAdmin
-                  ? InkWell(
-                    onTap: _openMenuArena,
-                    borderRadius: BorderRadius.circular(20),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4.0),
-                      child: Icon(Icons.more_vert, color: AppColors.inkDark),
-                    ),
-                  )
-                  : null,
-        ),
-
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-            children: [
-              // Selected custom power and its one-time-use state
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  border: Border.all(color: AppColors.line),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.inkDark),
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _handleBack();
+      },
+      child: Column(
+        children: [
+          // Header with more_vert icon
+          AppHeader(
+            title:
+                'Bot ${widget.difficulty.name[0].toUpperCase()}${widget.difficulty.name.substring(1)}',
+            onBack: _handleBack,
+            trailing:
+                widget.isAdmin
+                    ? InkWell(
+                      onTap: _openMenuArena,
+                      borderRadius: BorderRadius.circular(20),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4.0),
+                        child: Icon(Icons.more_vert, color: AppColors.inkDark),
                       ),
-                      child: Center(
-                        child: ChessPieceGlyph(
-                          piece: _powerGlyph,
-                          squareSize: 24,
+                    )
+                    : null,
+          ),
+
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+              children: [
+                // Selected custom power and its one-time-use state
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    border: Border.all(color: AppColors.line),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.inkDark),
+                        ),
+                        child: Center(
+                          child: ChessPieceGlyph(
+                            piece: _powerGlyph,
+                            squareSize: 24,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _power.name,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.inkDark,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _power.name,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.inkDark,
+                              ),
                             ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            _power.shortDescription,
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: AppColors.muted,
+                            SizedBox(height: 2),
+                            Text(
+                              _power.shortDescription,
+                              style: TextStyle(
+                                fontSize: 9,
+                                color: AppColors.muted,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    if (widget.isAdmin)
-                      DropdownButton<CustomPower>(
-                        value: _power,
-                        underline: const SizedBox.shrink(),
-                        isDense: true,
-                        items:
-                            CustomPower.all
-                                .map(
-                                  (power) => DropdownMenuItem(
-                                    value: power,
-                                    child: Text(
-                                      power.name,
-                                      style: const TextStyle(fontSize: 10),
+                      if (widget.isAdmin)
+                        DropdownButton<CustomPower>(
+                          value: _power,
+                          underline: const SizedBox.shrink(),
+                          isDense: true,
+                          items:
+                              CustomPower.all
+                                  .map(
+                                    (power) => DropdownMenuItem(
+                                      value: power,
+                                      child: Text(
+                                        power.name,
+                                        style: const TextStyle(fontSize: 10),
+                                      ),
                                     ),
-                                  ),
-                                )
-                                .toList(),
-                        onChanged: (power) {
-                          if (power != null) {
-                            setState(() {
-                              _power = power;
-                              _kingLives = 2;
-                            });
-                          }
-                        },
-                      )
-                    else if (_power.id == CustomPowerId.undyingKing)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.favorite_rounded,
-                            size: 14,
-                            color: AppColors.danger,
+                                  )
+                                  .toList(),
+                          onChanged: (power) {
+                            if (power != null) {
+                              setState(() {
+                                _power = power;
+                                _kingLives = 2;
+                              });
+                            }
+                          },
+                        )
+                      else if (_power.id == CustomPowerId.undyingKing)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.favorite_rounded,
+                              size: 14,
+                              color: AppColors.danger,
+                            ),
+                            const SizedBox(width: 3),
+                            Icon(
+                              Icons.favorite_rounded,
+                              size: 14,
+                              color:
+                                  _kingLives == 2
+                                      ? AppColors.danger
+                                      : AppColors.line,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '$_kingLives NYAWA',
+                              style: const TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.inkDark,
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 7,
                           ),
-                          const SizedBox(width: 3),
-                          Icon(
-                            Icons.favorite_rounded,
-                            size: 14,
-                            color:
-                                _kingLives == 2
-                                    ? AppColors.danger
-                                    : AppColors.line,
+                          decoration: BoxDecoration(
+                            color: AppColors.goldLight,
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          const SizedBox(width: 5),
-                          Text(
-                            '$_kingLives NYAWA',
-                            style: const TextStyle(
+                          child: const Text(
+                            'AKTIF',
+                            style: TextStyle(
                               fontSize: 8,
                               fontWeight: FontWeight.w900,
                               color: AppColors.inkDark,
                             ),
                           ),
-                        ],
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 7,
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.goldLight,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          'AKTIF',
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // Bot ML opponent bar
+                Row(
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: AppColors.cardBg,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'AI',
                           style: TextStyle(
-                            fontSize: 8,
-                            fontWeight: FontWeight.w900,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
                             color: AppColors.inkDark,
                           ),
                         ),
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Bot ML v1.2',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkDark,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(
+                        3,
+                        (_) =>
+                            const ChessPieceGlyph(piece: 'p', squareSize: 14),
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.line),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        _clockText(false),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.inkDark,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-              ),
 
-              const SizedBox(height: 10),
+                const SizedBox(height: 8),
 
-              // Bot ML opponent bar
-              Row(
-                children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: AppColors.cardBg,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.line),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'AI',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.inkDark,
-                        ),
-                      ),
-                    ),
+                // Chessboard View
+                Center(
+                  child: ChessBoardView(
+                    size: boardSize,
+                    pieces: boardPieces,
+                    flipped: isFlipped,
+                    moveDots: moveDots,
+                    specialMoveDots: specialMoveDots,
+                    captureRings: captureRings,
+                    selectedSquare: selectedSquare,
+                    onSquareTap: _onSquareTap,
                   ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Bot ML v1.2',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.inkDark,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: List.generate(
-                      3,
-                      (_) => const ChessPieceGlyph(piece: 'p', squareSize: 14),
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.line),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Text(
-                      '00:42',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.inkDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 8),
-
-              // Chessboard View
-              Center(
-                child: ChessBoardView(
-                  size: boardSize,
-                  pieces: boardPieces,
-                  flipped: isFlipped,
-                  moveDots: moveDots,
-                  specialMoveDots: specialMoveDots,
-                  captureRings: captureRings,
-                  selectedSquare: selectedSquare,
-                  onSquareTap: _onSquareTap,
                 ),
-              ),
 
-              const SizedBox(height: 8),
+                const SizedBox(height: 8),
 
-              // Player (Asep) Bar
-              Row(
-                children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: AppColors.cardBg,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.inkDark),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'AS',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.inkDark,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Asep',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.inkDark,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const ChessPieceGlyph(piece: 'P', squareSize: 20),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.line),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Text(
-                      '00:57',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.inkDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 12),
-
-              if (widget.isAdmin)
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                // Player (Asep) Bar
+                Row(
                   children: [
-                    _MiniControlButton(label: 'Undo', onTap: _undoLastTurn),
-                    _MiniControlButton(
-                      label: 'Flip',
-                      onTap: () => setState(() => isFlipped = !isFlipped),
-                    ),
-                    _MiniControlButton(
-                      label: 'Force',
-                      onTap: () {
-                        if (_game.turn == chess.Chess.BLACK) _playBotMove();
-                      },
-                    ),
-                    _MiniControlButton(
-                      label: 'Baru',
-                      onTap: () => setState(_resetBoard),
-                    ),
-                    _MiniControlButton(
-                      label: _savingGame ? 'Menyimpan' : 'Simpan',
-                      onTap: _savingGame ? () {} : _saveCurrentGame,
-                    ),
-                    _MiniControlButton(
-                      label: 'Puzzle AI',
-                      onTap:
-                          () => ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'AI Puzzle Generator akan tersedia nanti',
-                              ),
-                            ),
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: AppColors.cardBg,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.inkDark),
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'AS',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.inkDark,
                           ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Asep',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkDark,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const ChessPieceGlyph(piece: 'P', squareSize: 20),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.line),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        _clockText(true),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.inkDark,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-              if (!widget.isAdmin && widget.onSaveGame != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: OutlinedButton.icon(
-                    onPressed: _savingGame ? null : _saveCurrentGame,
-                    icon: const Icon(Icons.save_outlined, size: 16),
-                    label: Text(_savingGame ? 'Menyimpan...' : 'Simpan game'),
+
+                const SizedBox(height: 12),
+
+                if (widget.isAdmin)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _MiniControlButton(
+                        label: 'Undo',
+                        icon: Icons.undo_rounded,
+                        color: AppColors.coral,
+                        onTap: _undoLastTurn,
+                      ),
+                      _MiniControlButton(
+                        label: 'Flip',
+                        icon: Icons.swap_vert_rounded,
+                        color: AppColors.goldDark,
+                        onTap: () => setState(() => isFlipped = !isFlipped),
+                      ),
+                      _MiniControlButton(
+                        label: 'Baru',
+                        icon: Icons.refresh_rounded,
+                        color: AppColors.ink,
+                        onTap: () => setState(_resetBoard),
+                      ),
+                      _MiniControlButton(
+                        label: _savingGame ? 'Menyimpan' : 'Simpan',
+                        icon: Icons.save_outlined,
+                        color: const Color(0xFF397451),
+                        onTap: _saveCurrentGame,
+                        enabled: !_savingGame,
+                      ),
+                    ],
+                  ),
+                if (!widget.isAdmin && widget.onSaveGame != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      onPressed: _savingGame ? null : _saveCurrentGame,
+                      icon: const Icon(Icons.save_outlined, size: 16),
+                      label: Text(_savingGame ? 'Menyimpan...' : 'Simpan game'),
+                    ),
+                  ),
+
+                if (_canClaimDraw && !_endDispatched)
+                  Align(
+                    alignment: Alignment.center,
+                    child: TextButton.icon(
+                      onPressed:
+                          () => _finishGame(
+                            forcedOutcome: MatchOutcome.draw,
+                            forcedReason:
+                                (_positionCounts[_positionKey()] ?? 0) >= 3
+                                    ? 'Remis diklaim karena posisi yang sama terulang tiga kali.'
+                                    : 'Remis diklaim berdasarkan aturan 50 langkah.',
+                          ),
+                      icon: const Icon(Icons.handshake_outlined),
+                      label: const Text('Klaim remis'),
+                    ),
+                  ),
+
+                const SizedBox(height: 10),
+
+                // Notation Box
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    border: Border.all(color: AppColors.line),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _notationText(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.inkDark,
+                    ),
                   ),
                 ),
 
-              if (_canClaimDraw && !_endDispatched)
-                Align(
-                  alignment: Alignment.center,
-                  child: TextButton.icon(
-                    onPressed:
-                        () => _finishGame(
-                          forcedOutcome: MatchOutcome.draw,
-                          forcedReason:
-                              (_positionCounts[_positionKey()] ?? 0) >= 3
-                                  ? 'Remis diklaim karena posisi yang sama terulang tiga kali.'
-                                  : 'Remis diklaim berdasarkan aturan 50 langkah.',
-                        ),
-                    icon: const Icon(Icons.handshake_outlined),
-                    label: const Text('Klaim remis'),
-                  ),
-                ),
-
-              const SizedBox(height: 10),
-
-              // Notation Box
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  border: Border.all(color: AppColors.line),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _notationText(),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.inkDark,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-            ],
+                const SizedBox(height: 16),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 class _MiniControlButton extends StatelessWidget {
   final String label;
+  final IconData icon;
+  final Color color;
   final VoidCallback onTap;
+  final bool enabled;
 
-  const _MiniControlButton({required this.label, required this.onTap});
+  const _MiniControlButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+    this.enabled = true,
+  });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 32,
-      width: 76,
-      child: OutlinedButton(
-        onPressed: onTap,
+      height: 38,
+      width: 96,
+      child: OutlinedButton.icon(
+        onPressed: enabled ? onTap : null,
         style: OutlinedButton.styleFrom(
-          padding: EdgeInsets.zero,
-          minimumSize: Size.zero,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(96, 38),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          foregroundColor: AppColors.inkDark,
-          side: const BorderSide(color: AppColors.inkDark, width: 1.2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          foregroundColor: color,
+          backgroundColor: color.withValues(alpha: 0.10),
+          side: BorderSide(color: color.withValues(alpha: 0.55), width: 1.2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
         ),
-        child: Text(
+        icon: Icon(icon, size: 15),
+        label: Text(
           label,
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+          maxLines: 1,
+          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
         ),
       ),
     );
@@ -1222,7 +1311,6 @@ class _MenuArenaSheet extends StatelessWidget {
   final VoidCallback onSurrender;
   final VoidCallback onFlip;
   final VoidCallback onUndo;
-  final VoidCallback onForceMove;
   final VoidCallback onNewGame;
   final VoidCallback onSaveAndExit;
 
@@ -1230,7 +1318,6 @@ class _MenuArenaSheet extends StatelessWidget {
     required this.onSurrender,
     required this.onFlip,
     required this.onUndo,
-    required this.onForceMove,
     required this.onNewGame,
     required this.onSaveAndExit,
   });
@@ -1282,12 +1369,6 @@ class _MenuArenaSheet extends StatelessWidget {
             title: 'Flip papan',
             subtitle: 'Balik sudut pandang papan',
             onTap: onFlip,
-          ),
-          const SizedBox(height: 8),
-          _MenuSheetOption(
-            title: 'Force Move',
-            subtitle: 'Paksa bot segera melangkah',
-            onTap: onForceMove,
           ),
           const SizedBox(height: 8),
           _MenuSheetOption(

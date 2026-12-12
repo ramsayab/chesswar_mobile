@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'screens/admin_screen.dart';
+import 'screens/admin_users_screen.dart';
+import 'screens/admin_puzzles_screen.dart';
+import 'screens/admin_matches_screen.dart';
+import 'screens/admin_tips_screen.dart';
+import 'screens/admin_audit_screen.dart';
 import 'screens/ai_puzzle_generator_screen.dart';
 import 'screens/arena_screen.dart';
 import 'screens/draft_screen.dart';
@@ -55,6 +60,11 @@ enum AppPage {
   profile,
   admin,
   puzzleGenerator,
+  adminUsers,
+  adminPuzzles,
+  adminMatches,
+  adminTips,
+  adminAudit,
   register,
   login,
 }
@@ -75,7 +85,7 @@ class _AppShellState extends State<AppShell> {
   AppUser? _user;
   String _puzzleTitle = '';
   ChessAiDifficulty _difficulty = ChessAiDifficulty.easy;
-  List<CustomPower> _offeredPowers = CustomPower.deal();
+  List<CustomPower> _offeredPowers = _dealOfferedPowers();
   CustomPower _selectedPower = CustomPower.all.first;
   MatchResult _gameResult = const MatchResult(
     outcome: MatchOutcome.draw,
@@ -85,6 +95,9 @@ class _AppShellState extends State<AppShell> {
   Map<String, dynamic>? _initialGameState;
   bool _hasSavedGame = false;
   Map<String, dynamic>? _homeStats;
+
+  static List<CustomPower> _dealOfferedPowers() =>
+      CustomPower.deal().take(3).toList();
 
   @override
   void initState() {
@@ -118,6 +131,8 @@ class _AppShellState extends State<AppShell> {
     if (mounted) {
       setState(() {
         _user = null;
+        _adminGame = false;
+        _offeredPowers = _dealOfferedPowers();
         _hasSavedGame = false;
         _homeStats = null;
         _initialGameState = null;
@@ -180,6 +195,14 @@ class _AppShellState extends State<AppShell> {
 
   void _go(AppPage page) => setState(() => _page = page);
 
+  Widget _adminAccessFallback() => ProfileScreen(
+    user: _user,
+    onOpenLogin: () => _go(AppPage.login),
+    onOpenStats: () => _go(AppPage.statistics),
+    onOpenAdmin: () => _go(AppPage.admin),
+    onLogout: _logout,
+  );
+
   Widget _buildPage() {
     switch (_page) {
       case AppPage.home:
@@ -200,21 +223,25 @@ class _AppShellState extends State<AppShell> {
         );
       case AppPage.arena:
         return ArenaScreen(
+          adminMode: _adminGame,
           onContinueToDraft: (level) {
             final levelId = level['id'] as int;
             setState(() {
               _difficulty =
                   ChessAiDifficulty.values[levelId.clamp(0, 2).toInt()];
-              _adminGame = false;
+              if (!_adminGame) _adminGame = false;
               _initialGameState = null;
-              _offeredPowers = CustomPower.deal();
+              _offeredPowers =
+                  _adminGame ? CustomPower.all : _dealOfferedPowers();
               _page = AppPage.draft;
             });
           },
         );
       case AppPage.draft:
         return DraftScreen(
-          onBack: () => _go(AppPage.arena),
+          adminMode: _adminGame,
+          powers: _offeredPowers,
+          onBack: () => _go(_adminGame ? AppPage.admin : AppPage.arena),
           onRevealPower: (cardNumber) {
             setState(() {
               _selectedPower = _offeredPowers[cardNumber - 1];
@@ -230,7 +257,7 @@ class _AppShellState extends State<AppShell> {
         );
       case AppPage.game:
         return GameplayScreen(
-          onBack: () => _go(AppPage.arena),
+          onBack: () => _go(_adminGame ? AppPage.admin : AppPage.arena),
           onGameOver: (result) {
             setState(() {
               _gameResult = result;
@@ -258,11 +285,12 @@ class _AppShellState extends State<AppShell> {
           result: _gameResult,
           onPlayAgain: () {
             setState(() {
-              _offeredPowers = CustomPower.deal();
+              _offeredPowers =
+                  _adminGame ? CustomPower.all : _dealOfferedPowers();
               _page = AppPage.draft;
             });
           },
-          onGoHome: () => _go(AppPage.home),
+          onGoHome: () => _go(_adminGame ? AppPage.admin : AppPage.home),
         );
       case AppPage.puzzles:
         return PuzzlesScreen(
@@ -303,20 +331,65 @@ class _AppShellState extends State<AppShell> {
         return AdminScreen(
           onBack: () => _go(AppPage.profile),
           onOpenAiPuzzleGenerator: () => _go(AppPage.puzzleGenerator),
+          onManageUsers: () => _go(AppPage.adminUsers),
+          onManagePuzzles: () => _go(AppPage.adminPuzzles),
+          onManageMatches: () => _go(AppPage.adminMatches),
+          onManageTips: () => _go(AppPage.adminTips),
+          onOpenAudit: () => _go(AppPage.adminAudit),
           onStartAdminGame:
               () => setState(() {
                 _adminGame = true;
                 _initialGameState = null;
-                _selectedPower = CustomPower.all.first;
+                _offeredPowers = CustomPower.all;
                 _difficulty = ChessAiDifficulty.easy;
-                _page = AppPage.game;
+                _page = AppPage.arena;
               }),
         );
       case AppPage.puzzleGenerator:
+        if (!(_user?.isAdmin ?? false)) {
+          return ProfileScreen(
+            user: _user,
+            onOpenLogin: () => _go(AppPage.login),
+            onOpenStats: () => _go(AppPage.statistics),
+            onOpenAdmin: () => _go(AppPage.admin),
+            onLogout: _logout,
+          );
+        }
         return AiPuzzleGeneratorScreen(
           onBack: () => _go(AppPage.admin),
           api: _api,
         );
+      case AppPage.adminUsers:
+        if (!(_user?.isAdmin ?? false)) {
+          return ProfileScreen(
+            user: _user,
+            onOpenLogin: () => _go(AppPage.login),
+            onOpenStats: () => _go(AppPage.statistics),
+            onOpenAdmin: () => _go(AppPage.admin),
+            onLogout: _logout,
+          );
+        }
+        return AdminUsersScreen(api: _api, onBack: () => _go(AppPage.admin));
+      case AppPage.adminPuzzles:
+        if (!(_user?.isAdmin ?? false)) {
+          return ProfileScreen(
+            user: _user,
+            onOpenLogin: () => _go(AppPage.login),
+            onOpenStats: () => _go(AppPage.statistics),
+            onOpenAdmin: () => _go(AppPage.admin),
+            onLogout: _logout,
+          );
+        }
+        return AdminPuzzlesScreen(api: _api, onBack: () => _go(AppPage.admin));
+      case AppPage.adminMatches:
+        if (!(_user?.isAdmin ?? false)) return _adminAccessFallback();
+        return AdminMatchesScreen(api: _api, onBack: () => _go(AppPage.admin));
+      case AppPage.adminTips:
+        if (!(_user?.isAdmin ?? false)) return _adminAccessFallback();
+        return AdminTipsScreen(api: _api, onBack: () => _go(AppPage.admin));
+      case AppPage.adminAudit:
+        if (!(_user?.isAdmin ?? false)) return _adminAccessFallback();
+        return AdminAuditScreen(api: _api, onBack: () => _go(AppPage.admin));
       case AppPage.register:
         return RegisterScreen(
           onBack: () => _go(AppPage.login),

@@ -31,9 +31,11 @@ uvicorn app.main:app --reload
 
 Set `DATABASE_URL` in `.env` to the local PostgreSQL connection. Tables are created automatically when the API starts. A bootstrap super admin is optional.
 
+Google sign-in uses the Web application OAuth Client ID as `GOOGLE_CLIENT_ID`. The Flutter Android app sends a Google ID token to the API; keep the Web client secret out of both Flutter and the repository.
+
 ## API overview
 
-- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
+- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/google`, `GET /api/v1/auth/me`
 - `GET/PATCH /api/v1/users/me`, `GET /api/v1/users/me/stats`, `GET /api/v1/users/leaderboard`
 - `POST /api/v1/matches`, `GET /api/v1/matches/me`
 - `GET/PUT/DELETE /api/v1/saved-game`
@@ -42,3 +44,22 @@ Set `DATABASE_URL` in `.env` to the local PostgreSQL connection. Tables are crea
 - `GET /api/v1/tips`, `POST/DELETE /api/v1/tips` (admin)
 
 Authenticated endpoints use `Authorization: Bearer <access_token>`. Match XP is awarded by the server according to difficulty and outcome. Puzzle solutions are never included in public API responses.
+# Gemini puzzle generator
+
+Create a Gemini API key in Google AI Studio and put it only in this backend's
+`.env` file. The free tier has model-specific quotas and may change; requests
+that exceed quota are rejected without switching to paid usage automatically.
+
+```env
+GEMINI_API_KEY=your-private-key
+GEMINI_MODEL=gemini-3.8-flash
+```
+
+Restart/rebuild the API after changing `.env` with `docker compose up --build -d api`.
+
+The admin endpoint asks Gemini for a sparse position and puzzle text, then uses
+python-chess to search for and verify a forced mate in the requested number of
+moves. It only returns a draft when the position and mating line are valid. An
+admin must review and save it.
+The key is never sent to the Flutter app. Puzzle generation needs outbound
+internet access from the backend.

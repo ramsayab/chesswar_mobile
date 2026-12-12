@@ -37,7 +37,14 @@ class ApiClient {
     String path, {
     Object? body,
     bool authenticated = true,
-  }) => _request('POST', path, body: body, authenticated: authenticated);
+    Duration? timeout,
+  }) => _request(
+    'POST',
+    path,
+    body: body,
+    authenticated: authenticated,
+    timeout: timeout,
+  );
 
   Future<dynamic> put(String path, {Object? body}) =>
       _request('PUT', path, body: body);
@@ -52,6 +59,7 @@ class ApiClient {
     String path, {
     Object? body,
     bool authenticated = true,
+    Duration? timeout,
   }) async {
     final uri = Uri.parse('$baseUrl$path');
     final headers = <String, String>{'Accept': 'application/json'};
@@ -61,14 +69,15 @@ class ApiClient {
       if (token != null) headers['Authorization'] = 'Bearer $token';
     }
     final encodedBody = body == null ? null : jsonEncode(body);
-    final response = switch (method) {
-      'GET' => await _http.get(uri, headers: headers),
-      'POST' => await _http.post(uri, headers: headers, body: encodedBody),
-      'PUT' => await _http.put(uri, headers: headers, body: encodedBody),
-      'PATCH' => await _http.patch(uri, headers: headers, body: encodedBody),
-      'DELETE' => await _http.delete(uri, headers: headers),
+    final Future<http.Response> request = switch (method) {
+      'GET' => _http.get(uri, headers: headers),
+      'POST' => _http.post(uri, headers: headers, body: encodedBody),
+      'PUT' => _http.put(uri, headers: headers, body: encodedBody),
+      'PATCH' => _http.patch(uri, headers: headers, body: encodedBody),
+      'DELETE' => _http.delete(uri, headers: headers),
       _ => throw ArgumentError.value(method, 'method'),
     };
+    final response = await (timeout == null ? request : request.timeout(timeout));
 
     dynamic data;
     if (response.body.isNotEmpty) {
@@ -81,9 +90,25 @@ class ApiClient {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 401) await clearToken();
       final detail = data is Map ? data['detail'] : null;
+      final message = switch (detail) {
+        String value => value,
+        List values => values
+            .whereType<Map>()
+            .map((issue) {
+              final location = (issue['loc'] as List? ?? const [])
+                  .skip(1)
+                  .join('.');
+              final reason = issue['msg'] as String? ?? 'Input tidak valid';
+              return location.isEmpty ? reason : '$location: $reason';
+            })
+            .join('\n'),
+        _ => '',
+      };
       throw ApiException(
         response.statusCode,
-        detail is String ? detail : 'Permintaan gagal (${response.statusCode})',
+        message.isNotEmpty
+            ? message
+            : 'Permintaan gagal (${response.statusCode})',
       );
     }
     return data;

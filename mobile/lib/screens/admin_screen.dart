@@ -6,22 +6,29 @@ class AdminScreen extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onOpenAiPuzzleGenerator;
   final VoidCallback onStartAdminGame;
+  final VoidCallback onManageUsers;
+  final VoidCallback onManagePuzzles;
+  final VoidCallback onManageMatches;
+  final VoidCallback onManageTips;
+  final VoidCallback onOpenAudit;
 
   const AdminScreen({
     super.key,
     required this.onBack,
     required this.onOpenAiPuzzleGenerator,
     required this.onStartAdminGame,
+    required this.onManageUsers,
+    required this.onManagePuzzles,
+    required this.onManageMatches,
+    required this.onManageTips,
+    required this.onOpenAudit,
   });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        AppHeader(
-          title: 'Panel Admin',
-          onBack: onBack,
-        ),
+        AppHeader(title: 'Panel Admin', onBack: onBack),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -29,9 +36,7 @@ class AdminScreen extends StatelessWidget {
               // 4 Stat boxes (2x2 grid)
               const Row(
                 children: [
-                  Expanded(
-                    child: MetricCard(label: 'Pengguna', value: '128'),
-                  ),
+                  Expanded(child: MetricCard(label: 'Pengguna', value: '128')),
                   SizedBox(width: 10),
                   Expanded(
                     child: MetricCard(label: 'Pertandingan', value: '540'),
@@ -41,13 +46,9 @@ class AdminScreen extends StatelessWidget {
               const SizedBox(height: 10),
               const Row(
                 children: [
-                  Expanded(
-                    child: MetricCard(label: 'Puzzle', value: '36'),
-                  ),
+                  Expanded(child: MetricCard(label: 'Puzzle', value: '36')),
                   SizedBox(width: 10),
-                  Expanded(
-                    child: MetricCard(label: 'Tips', value: '24'),
-                  ),
+                  Expanded(child: MetricCard(label: 'Tips', value: '24')),
                 ],
               ),
               const SizedBox(height: 18),
@@ -59,32 +60,14 @@ class AdminScreen extends StatelessWidget {
               const SizedBox(height: 10),
 
               // Menu list items
-              _AdminMenuItem(
-                title: 'Data Pengguna',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Buka Data Pengguna')),
-                  );
-                },
-              ),
+              _AdminMenuItem(title: 'Data Pengguna', onTap: onManageUsers),
               const SizedBox(height: 10),
               _AdminMenuItem(
                 title: 'Data Pertandingan',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Buka Data Pertandingan')),
-                  );
-                },
+                onTap: onManageMatches,
               ),
               const SizedBox(height: 10),
-              _AdminMenuItem(
-                title: 'Manajemen Puzzle',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Buka Manajemen Puzzle')),
-                  );
-                },
-              ),
+              _AdminMenuItem(title: 'Manajemen Puzzle', onTap: onManagePuzzles),
               const SizedBox(height: 10),
               _AdminMenuItem(
                 title: 'AI Puzzle Generator',
@@ -94,30 +77,10 @@ class AdminScreen extends StatelessWidget {
               const SizedBox(height: 10),
               _AdminMenuItem(
                 title: 'Manajemen Tips Catur',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Buka Manajemen Tips Catur')),
-                  );
-                },
+                onTap: onManageTips,
               ),
               const SizedBox(height: 10),
-              _AdminMenuItem(
-                title: 'Peran & Hak Akses',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Buka Peran & Hak Akses')),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              _AdminMenuItem(
-                title: 'Audit Log Aktivitas',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Buka Audit Log Aktivitas')),
-                  );
-                },
-              ),
+              _AdminMenuItem(title: 'Audit Log Aktivitas', onTap: onOpenAudit),
 
               const SizedBox(height: 20),
               const Text(
@@ -183,8 +146,7 @@ class _AdminMenuItem extends StatelessWidget {
                 title,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight:
-                      isHighlighted ? FontWeight.w800 : FontWeight.w600,
+                  fontWeight: isHighlighted ? FontWeight.w800 : FontWeight.w600,
                   color: AppColors.inkDark,
                 ),
               ),
