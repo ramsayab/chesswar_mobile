@@ -54,6 +54,63 @@ class ApiClient {
 
   Future<dynamic> delete(String path) => _request('DELETE', path);
 
+  Future<Map<String, dynamic>> graphQL(
+    String query, {
+    Map<String, dynamic> variables = const {},
+    bool authenticated = true,
+    Duration? timeout,
+  }) async {
+    final response = await _request(
+      'POST',
+      '/graphql',
+      body: {'query': query, 'variables': variables},
+      authenticated: authenticated,
+      timeout: timeout,
+    );
+    if (response is! Map) {
+      throw const ApiException(502, 'Respons GraphQL tidak valid.');
+    }
+    final errors = response['errors'];
+    if (errors is List && errors.isNotEmpty) {
+      final first = errors.first;
+      final extensions = first is Map ? first['extensions'] : null;
+      final rawCode = extensions is Map ? extensions['code'] : null;
+      final code = rawCode is num ? rawCode.toInt() : 400;
+      if (code == 401) await clearToken();
+      final message =
+          first is Map && first['message'] is String
+              ? first['message'] as String
+              : 'Permintaan GraphQL gagal.';
+      throw ApiException(code, message);
+    }
+    final data = response['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException(502, 'Data GraphQL tidak tersedia.');
+    }
+    // Keep root operation names (for example `adminUsers`) as the operation
+    // uses them. Normalize only fields inside returned GraphQL objects so
+    // existing Flutter models can continue reading `total_xp`, `full_name`, etc.
+    return data.map(
+      (key, value) => MapEntry(key, _normalizeGraphQLValue(value)),
+    );
+  }
+
+  Map<String, dynamic> _normalizeGraphQLKeys(Map<String, dynamic> value) =>
+      value.map((key, item) => MapEntry(_snakeCase(key), _normalizeGraphQLValue(item)));
+
+  dynamic _normalizeGraphQLValue(dynamic value) {
+    if (value is Map) {
+      return _normalizeGraphQLKeys(Map<String, dynamic>.from(value));
+    }
+    if (value is List) return value.map(_normalizeGraphQLValue).toList();
+    return value;
+  }
+
+  String _snakeCase(String value) => value.replaceAllMapped(
+    RegExp(r'[A-Z]'),
+    (match) => '_${match.group(0)!.toLowerCase()}',
+  );
+
   Future<dynamic> _request(
     String method,
     String path, {
@@ -77,7 +134,8 @@ class ApiClient {
       'DELETE' => _http.delete(uri, headers: headers),
       _ => throw ArgumentError.value(method, 'method'),
     };
-    final response = await (timeout == null ? request : request.timeout(timeout));
+    final response =
+        await (timeout == null ? request : request.timeout(timeout));
 
     dynamic data;
     if (response.body.isNotEmpty) {

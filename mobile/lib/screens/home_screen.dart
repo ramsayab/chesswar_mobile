@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/chess_widgets.dart';
 
 class HomeScreen extends StatelessWidget {
   final VoidCallback onPlayNow;
@@ -8,7 +9,7 @@ class HomeScreen extends StatelessWidget {
   final bool hasSavedGame;
   final VoidCallback onResumeGame;
   final Map<String, dynamic>? stats;
-  final VoidCallback onOpenStats;
+  final VoidCallback? onOpenStats;
 
   const HomeScreen({
     super.key,
@@ -18,7 +19,7 @@ class HomeScreen extends StatelessWidget {
     required this.hasSavedGame,
     required this.onResumeGame,
     required this.stats,
-    required this.onOpenStats,
+    this.onOpenStats,
   });
 
   @override
@@ -71,8 +72,19 @@ class HomeScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
           decoration: BoxDecoration(
-            color: AppColors.inkDark,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.inkDark, AppColors.ink],
+            ),
             borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x24182B23),
+                blurRadius: 20,
+                offset: Offset(0, 9),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,10 +185,6 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ),
-        if ((stats?['total_matches'] as int? ?? 0) > 0) ...[
-          const SizedBox(height: 18),
-          _HomeStatsCard(stats: stats!, onTap: onOpenStats),
-        ],
         const SizedBox(height: 24),
         const Text(
           'LATIHAN & KOMPETISI',
@@ -203,67 +211,149 @@ class HomeScreen extends StatelessWidget {
           accent: AppColors.coral,
           onTap: onOpenLeaderboard,
         ),
+        const SizedBox(height: 24),
+        const Text(
+          'PROGRES PERMAINAN',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.4,
+            color: AppColors.muted,
+          ),
+        ),
+        const SizedBox(height: 11),
+        _HomeStatsCard(
+          stats: stats ?? _emptyStats,
+          onTap: onOpenStats,
+          isGuest: onOpenStats == null,
+        ),
       ],
     );
   }
 }
 
+const _emptyStats = <String, dynamic>{
+  'total_matches': 0,
+  'wins': 0,
+  'losses': 0,
+  'draws': 0,
+  'win_rate': 0,
+  'total_xp': 0,
+};
+
 class _HomeStatsCard extends StatelessWidget {
   final Map<String, dynamic> stats;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool isGuest;
 
-  const _HomeStatsCard({required this.stats, required this.onTap});
+  const _HomeStatsCard({
+    required this.stats,
+    required this.onTap,
+    required this.isGuest,
+  });
 
   @override
   Widget build(BuildContext context) {
     final total = stats['total_matches'] as int? ?? 0;
     final wins = stats['wins'] as int? ?? 0;
+    final losses = stats['losses'] as int? ?? 0;
+    final draws = stats['draws'] as int? ?? 0;
+    final xp = stats['total_xp'] as int? ?? 0;
     final winRate = ((stats['win_rate'] as num? ?? 0) * 100).round();
     return Material(
       color: AppColors.white,
-      borderRadius: BorderRadius.circular(17),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(17),
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.line),
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0A182B23),
+                blurRadius: 12,
+                offset: Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             children: [
               Row(
                 children: [
-                  const Expanded(
-                    child: Text(
-                      'STATISTIK PERMAINAN',
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.lime.withValues(alpha: .35),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.insights_rounded,
+                      color: AppColors.inkDark,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Ringkasan permainan',
+                          style: TextStyle(
+                            color: AppColors.inkDark,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          isGuest
+                              ? 'Masuk untuk menyimpan riwayat permainan.'
+                              : total == 0
+                              ? 'Mulai pertandingan pertamamu untuk melihat progres.'
+                              : '$total pertandingan sudah tercatat',
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onTap != null) ...[
+                    Text(
+                      'RIWAYAT',
                       style: TextStyle(
-                        color: AppColors.inkDark,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1,
+                        color: AppColors.inkDark.withValues(alpha: .7),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ),
-                  Text(
-                    'RIWAYAT',
-                    style: TextStyle(
-                      color: AppColors.inkDark.withValues(alpha: .7),
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(width: 3),
-                  const Icon(Icons.chevron_right_rounded, size: 18),
+                    const SizedBox(width: 3),
+                    const Icon(Icons.chevron_right_rounded, size: 18),
+                  ],
                 ],
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 18),
+              const Divider(height: 1, color: AppColors.line),
+              const SizedBox(height: 14),
               Row(
                 children: [
-                  _HomeStatValue(label: 'Pertandingan', value: '$total'),
+                  _HomeStatValue(label: 'Game', value: '$total'),
                   _HomeStatValue(label: 'Menang', value: '$wins'),
+                  _HomeStatValue(label: 'Kalah', value: '$losses'),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _HomeStatValue(label: 'Remis', value: '$draws'),
                   _HomeStatValue(label: 'Win rate', value: '$winRate%'),
+                  _HomeStatValue(label: 'Total XP', value: '$xp'),
                 ],
               ),
             ],
@@ -304,24 +394,16 @@ class _HomeStatValue extends StatelessWidget {
 }
 
 class _MiniBoard extends StatelessWidget {
-  final List<String> _pieces = const [
-    '♜',
-    '·',
-    '♞',
-    '·',
-    '·',
-    '♟',
-    '·',
-    '♙',
-    '♙',
-    '·',
-    '·',
-    '♙',
-    '·',
-    '♘',
-    '·',
-    '♖',
-  ];
+  static const _pieces = <int, String>{
+    0: 'R',
+    2: 'N',
+    5: 'p',
+    7: 'P',
+    8: 'P',
+    11: 'P',
+    13: 'N',
+    15: 'R',
+  };
 
   @override
   Widget build(BuildContext context) => Center(
@@ -345,17 +427,20 @@ class _MiniBoard extends StatelessWidget {
             final row = index ~/ 4;
             final col = index % 4;
             final dark = (row + col).isOdd;
+            final piece = _pieces[index];
             return Container(
               color: dark ? AppColors.boardDark : AppColors.boardLight,
               alignment: Alignment.center,
-              child: Text(
-                _pieces[index],
-                style: TextStyle(
-                  fontSize: 25,
-                  color: index < 8 ? AppColors.white : AppColors.inkDark,
-                  height: 1,
-                ),
-              ),
+              child:
+                  piece == null
+                      ? (index % 3 == 1
+                          ? const Icon(
+                            Icons.circle,
+                            size: 4,
+                            color: AppColors.inkDark,
+                          )
+                          : null)
+                      : ChessPieceGlyph(piece: piece, squareSize: 34),
             );
           },
         ),

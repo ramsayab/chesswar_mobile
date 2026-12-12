@@ -79,6 +79,15 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const _emptyHomeStats = <String, dynamic>{
+    'total_matches': 0,
+    'wins': 0,
+    'losses': 0,
+    'draws': 0,
+    'win_rate': 0,
+    'total_xp': 0,
+  };
+
   final AuthService _authService = AuthService();
   final ChessWarApi _api = ChessWarApi();
   AppPage _page = AppPage.home;
@@ -94,7 +103,7 @@ class _AppShellState extends State<AppShell> {
   bool _adminGame = false;
   Map<String, dynamic>? _initialGameState;
   bool _hasSavedGame = false;
-  Map<String, dynamic>? _homeStats;
+  Map<String, dynamic>? _homeStats = _emptyHomeStats;
 
   static List<CustomPower> _dealOfferedPowers() =>
       CustomPower.deal().take(3).toList();
@@ -134,7 +143,7 @@ class _AppShellState extends State<AppShell> {
         _adminGame = false;
         _offeredPowers = _dealOfferedPowers();
         _hasSavedGame = false;
-        _homeStats = null;
+        _homeStats = _emptyHomeStats;
         _initialGameState = null;
       });
     }
@@ -160,7 +169,7 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _refreshHomeStats() async {
     if (_user == null) {
-      if (mounted) setState(() => _homeStats = null);
+      if (mounted) setState(() => _homeStats = _emptyHomeStats);
       return;
     }
     try {
@@ -198,7 +207,6 @@ class _AppShellState extends State<AppShell> {
   Widget _adminAccessFallback() => ProfileScreen(
     user: _user,
     onOpenLogin: () => _go(AppPage.login),
-    onOpenStats: () => _go(AppPage.statistics),
     onOpenAdmin: () => _go(AppPage.admin),
     onLogout: _logout,
   );
@@ -213,7 +221,7 @@ class _AppShellState extends State<AppShell> {
           hasSavedGame: _hasSavedGame,
           onResumeGame: _resumeSavedGame,
           stats: _homeStats,
-          onOpenStats: () => _go(AppPage.statistics),
+          onOpenStats: _user == null ? null : () => _go(AppPage.statistics),
         );
       case AppPage.statistics:
         return StatsHistoryScreen(
@@ -314,7 +322,6 @@ class _AppShellState extends State<AppShell> {
         return ProfileScreen(
           user: _user,
           onOpenLogin: () => _go(AppPage.login),
-          onOpenStats: () => _go(AppPage.statistics),
           onOpenAdmin: () => _go(AppPage.admin),
           onLogout: _logout,
         );
@@ -323,12 +330,12 @@ class _AppShellState extends State<AppShell> {
           return ProfileScreen(
             user: _user,
             onOpenLogin: () => _go(AppPage.login),
-            onOpenStats: () => _go(AppPage.statistics),
             onOpenAdmin: () => _go(AppPage.admin),
             onLogout: _logout,
           );
         }
         return AdminScreen(
+          api: _api,
           onBack: () => _go(AppPage.profile),
           onOpenAiPuzzleGenerator: () => _go(AppPage.puzzleGenerator),
           onManageUsers: () => _go(AppPage.adminUsers),
@@ -350,7 +357,6 @@ class _AppShellState extends State<AppShell> {
           return ProfileScreen(
             user: _user,
             onOpenLogin: () => _go(AppPage.login),
-            onOpenStats: () => _go(AppPage.statistics),
             onOpenAdmin: () => _go(AppPage.admin),
             onLogout: _logout,
           );
@@ -364,7 +370,6 @@ class _AppShellState extends State<AppShell> {
           return ProfileScreen(
             user: _user,
             onOpenLogin: () => _go(AppPage.login),
-            onOpenStats: () => _go(AppPage.statistics),
             onOpenAdmin: () => _go(AppPage.admin),
             onLogout: _logout,
           );
@@ -375,7 +380,6 @@ class _AppShellState extends State<AppShell> {
           return ProfileScreen(
             user: _user,
             onOpenLogin: () => _go(AppPage.login),
-            onOpenStats: () => _go(AppPage.statistics),
             onOpenAdmin: () => _go(AppPage.admin),
             onLogout: _logout,
           );

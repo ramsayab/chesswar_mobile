@@ -7,7 +7,6 @@ import '../widgets/common_widgets.dart';
 class ProfileScreen extends StatelessWidget {
   final AppUser? user;
   final VoidCallback onOpenLogin;
-  final VoidCallback onOpenStats;
   final VoidCallback onOpenAdmin;
   final VoidCallback onLogout;
 
@@ -15,7 +14,6 @@ class ProfileScreen extends StatelessWidget {
     super.key,
     required this.user,
     required this.onOpenLogin,
-    required this.onOpenStats,
     required this.onOpenAdmin,
     required this.onLogout,
   });
@@ -102,17 +100,6 @@ class ProfileScreen extends StatelessWidget {
                       label: const Text('KELUAR'),
                     ),
                   ),
-                if (user != null) ...[
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: onOpenStats,
-                      icon: const Icon(Icons.query_stats_rounded, size: 18),
-                      label: const Text('STATISTIK & RIWAYAT'),
-                    ),
-                  ),
-                ],
                 if (user?.isAdmin ?? false) ...[
                   const SizedBox(height: 10),
                   SizedBox(

@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -5,9 +6,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
+from app.graphql_schema import graphql_router
 from app.models import Puzzle, PuzzleDifficulty, PuzzleSide, PuzzleSource, User, UserRole
 from app.routers import auth, matches, puzzles, saved_games, tips, users
 from app.security import hash_password
+
+logger = logging.getLogger(__name__)
 
 
 def initialize_database() -> None:
@@ -17,18 +21,40 @@ def initialize_database() -> None:
     password = settings.bootstrap_admin_password
     with SessionLocal() as db:
         if email and username and password:
-            admin = db.query(User).filter(User.email == email.strip().lower()).one_or_none()
+            normalized_email = email.strip().lower()
+            normalized_username = username.strip().lower()
+            matching_users = (
+                db.query(User)
+                .filter(
+                    (User.email == normalized_email)
+                    | (User.username == normalized_username)
+                )
+                .all()
+            )
+            if len(matching_users) > 1:
+                raise RuntimeError(
+                    "BOOTSTRAP_ADMIN_EMAIL dan BOOTSTRAP_ADMIN_USERNAME mengarah "
+                    "ke dua akun berbeda. Samakan konfigurasi dengan satu akun admin."
+                )
+            admin = matching_users[0] if matching_users else None
             if admin is None:
                 admin = User(
                     full_name="ChessWar Admin",
-                    username=username.strip().lower(),
-                    email=email.strip().lower(),
-                    password_hash=hash_password(password),
-                    role=UserRole.super_admin,
                 )
                 db.add(admin)
-            else:
-                admin.role = UserRole.super_admin
+            # The explicit bootstrap settings are the recovery source of truth:
+            # this also repairs a matching Google-only account with no password.
+            admin.full_name = "ChessWar Admin"
+            admin.username = normalized_username
+            admin.email = normalized_email
+            admin.password_hash = hash_password(password)
+            admin.role = UserRole.super_admin
+            logger.info("Bootstrap super-admin account is ready: %s", normalized_email)
+        else:
+            logger.warning(
+                "No bootstrap admin configured. Set BOOTSTRAP_ADMIN_EMAIL, "
+                "BOOTSTRAP_ADMIN_USERNAME, and BOOTSTRAP_ADMIN_PASSWORD in backend/.env."
+            )
         seeds = [
             ("Mate dalam Satu: Ratu dan Raja", PuzzleDifficulty.easy,
              "7k/8/5KQ1/8/8/8/8/8 w - - 0 1", "g6g7"),
@@ -82,6 +108,7 @@ app.include_router(matches.router, prefix=api)
 app.include_router(saved_games.router, prefix=api)
 app.include_router(puzzles.router, prefix=api)
 app.include_router(tips.router, prefix=api)
+app.include_router(graphql_router, prefix=f"{api}/graphql", tags=["graphql"])
 
 
 @app.get("/health", tags=["health"])

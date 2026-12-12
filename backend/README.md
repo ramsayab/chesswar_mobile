@@ -13,7 +13,7 @@ docker compose up --build
 API docs: <http://localhost:8000/docs>  
 Health check: <http://localhost:8000/health>
 
-Set `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_USERNAME`, and `BOOTSTRAP_ADMIN_PASSWORD` in `.env` before starting to create or promote a super admin. Use a long random `JWT_SECRET` outside local development.
+Set `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_USERNAME`, and `BOOTSTRAP_ADMIN_PASSWORD` in `backend/.env` before starting to create or recover the super-admin account. On API startup, these values create the account if missing, promote a matching account, and synchronize its login credentials. Keep this password private. After changing these variables, recreate the API with `docker compose up --build -d api`.
 
 ## Run locally
 
@@ -63,3 +63,11 @@ moves. It only returns a draft when the position and mating line are valid. An
 admin must review and save it.
 The key is never sent to the Flutter app. Puzzle generation needs outbound
 internet access from the backend.
+
+## GraphQL
+
+The mobile API client uses `POST /api/v1/graphql` for account, match, saved-game,
+puzzle, tips, leaderboard, and admin operations. Send the existing bearer token
+in the `Authorization` header for authenticated fields. GraphiQL is available
+at `/api/v1/graphql` for development. Existing REST endpoints remain available
+for compatibility.

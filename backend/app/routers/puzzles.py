@@ -98,15 +98,19 @@ def generate_admin_puzzle(
     # doubled the wait even when a generated position failed local validation.
     for _attempt in range(1):
         prompt = (
-            "Create three distinct candidate standard-chess puzzle positions, "
-            "best candidate first. "
+            "Create eight distinct candidate standard-chess puzzle positions, "
+            "ordered with the most certain candidate first. "
             f"Difficulty: {payload.difficulty.value}. The side to move should have a "
             f"forced checkmate in exactly {payload.moves_limit} of their moves. "
             "For each candidate return a valid six-field FEN and concise Indonesian name, difficulty label, "
-            "and hint. Do not return a move sequence; the server will calculate and "
-            "verify the forced mating line. "
-            "Use a sparse position with at most 7 pieces total, including both kings. "
-            "Do not include markdown. The side to move must not already be in checkmate."
+            "and hint. Do not return a move sequence; the server independently finds "
+            "and verifies the forced mating line. Before including a candidate, check "
+            "that every legal defense still allows mate within the requested number "
+            "of moves, and that the side to move has no shorter forced mate. "
+            "Prefer simple sparse endgames with at most 5 pieces total: both kings "
+            "and one or two queens or rooks. Ensure each FEN is legal, its active "
+            "color matches side_to_move, and its side to move is not already in checkmate. "
+            "Return all eight candidates with short descriptions. Do not include markdown."
         )
         try:
             response = httpx.post(
@@ -194,7 +198,7 @@ def generate_admin_puzzle(
             if not isinstance(position_candidates, list) or not position_candidates:
                 raise ValueError("Gemini tidak mengembalikan kandidat posisi puzzle")
 
-            for position_data in position_candidates[:3]:
+            for position_data in position_candidates[:8]:
                 try:
                     if not isinstance(position_data, dict):
                         raise ValueError("Kandidat posisi puzzle harus berupa objek")

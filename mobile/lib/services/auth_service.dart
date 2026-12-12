@@ -19,13 +19,14 @@ class AuthService {
     required String identifier,
     required String password,
   }) async {
-    final result =
-        await api.post(
-              '/auth/login',
-              authenticated: false,
-              body: {'identifier': identifier, 'password': password},
-            )
-            as Map<String, dynamic>;
+    final data = await api.graphQL(
+      r'mutation Login($input: JSON!) { login(input: $input) { accessToken tokenType user { id fullName username email avatarUrl role totalXp createdAt } } }',
+      authenticated: false,
+      variables: {
+        'input': {'identifier': identifier, 'password': password},
+      },
+    );
+    final result = Map<String, dynamic>.from(data['login'] as Map);
     await api.saveToken(result['access_token'] as String);
     return AppUser.fromJson(result['user'] as Map<String, dynamic>);
   }
@@ -36,18 +37,19 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    final result =
-        await api.post(
-              '/auth/register',
-              authenticated: false,
-              body: {
-                'full_name': fullName,
-                'username': username,
-                'email': email,
-                'password': password,
-              },
-            )
-            as Map<String, dynamic>;
+    final data = await api.graphQL(
+      r'mutation Register($input: JSON!) { register(input: $input) { accessToken tokenType user { id fullName username email avatarUrl role totalXp createdAt } } }',
+      authenticated: false,
+      variables: {
+        'input': {
+          'full_name': fullName,
+          'username': username,
+          'email': email,
+          'password': password,
+        },
+      },
+    );
+    final result = Map<String, dynamic>.from(data['register'] as Map);
     await api.saveToken(result['access_token'] as String);
     return AppUser.fromJson(result['user'] as Map<String, dynamic>);
   }
@@ -64,13 +66,12 @@ class AuthService {
     if (idToken == null || idToken.isEmpty) {
       throw StateError('Google tidak mengembalikan ID token.');
     }
-    final result =
-        await api.post(
-              '/auth/google',
-              authenticated: false,
-              body: {'id_token': idToken},
-            )
-            as Map<String, dynamic>;
+    final data = await api.graphQL(
+      r'mutation GoogleLogin($idToken: String!) { googleLogin(idToken: $idToken) { accessToken tokenType user { id fullName username email avatarUrl role totalXp createdAt } } }',
+      authenticated: false,
+      variables: {'idToken': idToken},
+    );
+    final result = Map<String, dynamic>.from(data['googleLogin'] as Map);
     await api.saveToken(result['access_token'] as String);
     return AppUser.fromJson(result['user'] as Map<String, dynamic>);
   }
@@ -78,7 +79,10 @@ class AuthService {
   Future<AppUser?> restoreSession() async {
     if (await api.readToken() == null) return null;
     try {
-      final result = await api.get('/auth/me') as Map<String, dynamic>;
+      final data = await api.graphQL(
+        'query RestoreSession { me { id fullName username email avatarUrl role totalXp createdAt } }',
+      );
+      final result = Map<String, dynamic>.from(data['me'] as Map);
       return AppUser.fromJson(result);
     } on ApiException catch (error) {
       if (error.statusCode == 401) return null;
