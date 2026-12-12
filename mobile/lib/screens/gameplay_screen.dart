@@ -71,6 +71,12 @@ class _GameplayScreenState extends State<GameplayScreen> {
   Duration _blackClockTime = Duration.zero;
   int _elapsedBeforeResume = 0;
   bool _savingGame = false;
+  bool _boardPointerActive = false;
+
+  void _setBoardPointerActive(bool active) {
+    if (!mounted || _boardPointerActive == active) return;
+    setState(() => _boardPointerActive = active);
+  }
 
   @override
   void initState() {
@@ -902,6 +908,10 @@ class _GameplayScreenState extends State<GameplayScreen> {
 
           Expanded(
             child: ListView(
+              physics:
+                  _boardPointerActive
+                      ? const NeverScrollableScrollPhysics()
+                      : null,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
               children: [
                 // Selected custom power and its one-time-use state
@@ -1110,6 +1120,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
                     captureRings: captureRings,
                     selectedSquare: selectedSquare,
                     onSquareTap: _onSquareTap,
+                    onBoardPointerActive: _setBoardPointerActive,
                   ),
                 ),
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+  import 'package:flutter/material.dart';
 
 import 'screens/admin_screen.dart';
 import 'screens/admin_users_screen.dart';
@@ -156,8 +156,7 @@ class _AppShellState extends State<AppShell> {
     }
     var exists = false;
     try {
-      await _api.savedGame();
-      exists = true;
+      exists = await _api.savedGame() != null;
     } on ApiException catch (error) {
       exists = error.statusCode == 404 ? false : _hasSavedGame;
     } catch (_) {
@@ -412,7 +411,9 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _resumeSavedGame() async {
     try {
-      _initialGameState = await _api.savedGame();
+      final savedGame = await _api.savedGame();
+      if (savedGame == null) throw StateError('Game tersimpan tidak ditemukan');
+      _initialGameState = savedGame;
       _hasSavedGame = true;
       final difficulty = (_initialGameState!['difficulty'] as int? ?? 1) - 1;
       final savedPower = switch (_initialGameState!['power_type'] as String?) {

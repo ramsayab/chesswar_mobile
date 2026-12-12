@@ -93,12 +93,13 @@ class ChessWarApi {
         as Map,
   );
 
-  Future<Map<String, dynamic>> savedGame() async => Map<String, dynamic>.from(
-    (await client.graphQL(
+  Future<Map<String, dynamic>?> savedGame() async {
+    final result =
+        (await client.graphQL(
           'query SavedGame { savedGame { $_savedGameFields } }',
-        ))['savedGame']
-        as Map,
-  );
+        ))['savedGame'];
+    return result is Map ? Map<String, dynamic>.from(result) : null;
+  }
 
   Future<Map<String, dynamic>> saveGame(
     Map<String, dynamic> game,
