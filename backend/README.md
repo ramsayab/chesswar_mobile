@@ -7,11 +7,18 @@ FastAPI API and PostgreSQL database for the ChessWar Flutter app. The API create
 ```sh
 cd backend
 cp .env.example .env
+# Replace POSTGRES_PASSWORD and JWT_SECRET in .env with separate values from:
+openssl rand -hex 32
 docker compose up --build
 ```
 
-API docs: <http://localhost:8000/docs>  
-Health check: <http://localhost:8000/health>
+The Compose setup keeps PostgreSQL private to the Docker network and binds the API only to `127.0.0.1:8000` on the host. This allows a local reverse proxy or Cloudflare Tunnel to reach the API without exposing the application or database ports publicly. `POSTGRES_PASSWORD` and `JWT_SECRET` are required; do not use the example placeholder values in production.
+
+Health check: <http://127.0.0.1:8000/health>
+
+API docs: <http://127.0.0.1:8000/docs>
+
+For the deployed Laravel site, route `/api/v1/` to this API and leave other paths routed to Laravel. The Flutter client can use `https://chesswar.my.id/api/v1` as `API_BASE_URL` once that reverse-proxy rule is in place.
 
 Set `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_USERNAME`, and `BOOTSTRAP_ADMIN_PASSWORD` in `backend/.env` before starting to create or recover the super-admin account. On API startup, these values create the account if missing, promote a matching account, and synchronize its login credentials. Keep this password private. After changing these variables, recreate the API with `docker compose up --build -d api`.
 
@@ -44,6 +51,7 @@ Google sign-in uses the Web application OAuth Client ID as `GOOGLE_CLIENT_ID`. T
 - `GET /api/v1/tips`, `POST/DELETE /api/v1/tips` (admin)
 
 Authenticated endpoints use `Authorization: Bearer <access_token>`. Match XP is awarded by the server according to difficulty and outcome. Puzzle solutions are never included in public API responses.
+
 # Gemini puzzle generator
 
 Create a Gemini API key in Google AI Studio and put it only in this backend's
